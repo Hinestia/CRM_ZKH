@@ -98,7 +98,7 @@ def _accruals_report(period: dt.date) -> dict:
         "columns": ["Лицевой счёт", "Адрес", "Услуга", "Начислено, ₽"],
         "rows": [
             [
-                row.account.account_number,
+                str(row.account.account_number),
                 row.account.get_full_address(),
                 row.service.name,
                 money(row.accrued),
@@ -129,7 +129,7 @@ def _payments_report(period: dt.date) -> dict:
         "rows": [
             [
                 date_ru(row.pay_date),
-                row.account.account_number,
+                str(row.account.account_number),
                 row.account.get_full_address(),
                 row.get_method_display(),
                 money(row.sum),
@@ -158,7 +158,7 @@ def _debtors_report(period: dt.date) -> dict:
         resident = account.main_resident
         rows.append(
             [
-                account.account_number,
+                str(account.account_number),
                 account.get_full_address(),
                 resident.short_name if resident else "—",
                 resident.phone if resident else "",
@@ -195,7 +195,7 @@ def _turnover_report(period: dt.date) -> dict:
         total_paid += paid
         rows.append(
             [
-                account.account_number,
+                str(account.account_number),
                 account.get_full_address(),
                 money(opening),
                 money(charged),
@@ -231,7 +231,7 @@ def _contracts_report(period: dt.date) -> dict:
     rows = [
         [
             contract.contract_number,
-            contract.account.account_number,
+            str(contract.account.account_number),
             contract.account.get_full_address(),
             date_ru(contract.date_from),
             date_ru(contract.date_to),

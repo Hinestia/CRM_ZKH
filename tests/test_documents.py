@@ -157,3 +157,41 @@ class ReceiptContentTests(TestCase):
 
         context = receipt_context(self.account, PERIOD)
         self.assertEqual(context["address"], self.account.get_full_address())
+
+
+class NumberFormattingInTemplatesTests(TestCase):
+    """Разделитель разрядов включён для сумм, но не для номера счёта."""
+
+    def setUp(self):
+        self.account = make_account(account_number=4200310)
+        make_resident(self.account)
+        self.service = make_service()
+        make_accrual(self.account, self.service, PERIOD, "4682.70")
+        self.client.force_login(make_employee("clerk", Role.STAFF))
+
+    def test_account_number_printed_without_group_separator(self):
+        """Номер счёта — идентификатор: «4200310», а не «4 200 310»."""
+        body = self.client.get(self.account.get_absolute_url()).content.decode()
+        self.assertIn("4200310", body)
+        self.assertNotIn(f"4{THIN_SPACE}200{THIN_SPACE}310", body)
+        self.assertNotIn("4 200 310", body)
+
+    def test_account_number_in_list_without_group_separator(self):
+        body = self.client.get(reverse("accounts:account_list")).content.decode()
+        self.assertIn("4200310", body)
+        self.assertNotIn("4 200 310", body)
+
+    def test_receipt_prints_plain_account_number(self):
+        from django.template.loader import render_to_string
+
+        from documents.generators import receipt_context
+
+        html = render_to_string(
+            "documents/pdf/_receipt_body.html", receipt_context(self.account, PERIOD)
+        )
+        self.assertIn(">4200310<", html.replace("</b>", "<"))
+
+    def test_money_amounts_keep_group_separator_in_ui(self):
+        """Суммы, наоборот, разделяются неразрывным пробелом: «4 682,70»."""
+        body = self.client.get(self.account.get_absolute_url()).content.decode()
+        self.assertIn(f"4{THIN_SPACE}682,70", body)

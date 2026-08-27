@@ -1,4 +1,4 @@
-{% comment %}Таблица лицевых счетов. Возвращается целиком при HTMX-поиске.{% endcomment %}
+{% load l10n %}{% comment %}Таблица лицевых счетов. Возвращается целиком при HTMX-поиске.{% endcomment %}
 {% if accounts %}
 <table class="table">
   <thead>
@@ -15,7 +15,7 @@
   <tbody>
     {% for account in accounts %}
       <tr class="is-clickable" onclick="window.location='{{ account.get_absolute_url }}'">
-        <td class="nums">{{ account.account_number }}</td>
+        <td class="nums">{{ account.account_number|unlocalize }}</td>
         <td>{{ account.get_full_address }}</td>
         <td>
           {% for resident in account.main_residents %}{{ resident.short_name }}{% empty %}

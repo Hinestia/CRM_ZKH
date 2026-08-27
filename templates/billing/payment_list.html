@@ -1,4 +1,5 @@
 {% extends "app_base.html" %}
+{% load l10n %}
 {% block title %}Платежи · ЕИРЦ{% endblock %}
 
 {% block content %}
@@ -23,7 +24,7 @@
         {% for payment in payments %}
           <tr>
             <td class="nums">{{ payment.pay_date|date:"d.m.Y" }}</td>
-            <td class="nums"><a href="{{ payment.account.get_absolute_url }}">{{ payment.account.account_number }}</a></td>
+            <td class="nums"><a href="{{ payment.account.get_absolute_url }}">{{ payment.account.account_number|unlocalize }}</a></td>
             <td>{{ payment.account.get_full_address }}</td>
             <td class="text-muted">{{ payment.get_method_display }}</td>
             <td class="nums" style="text-align: right;">{{ payment.sum|floatformat:2 }}</td>

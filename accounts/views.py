@@ -9,11 +9,11 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db.models import Prefetch, Sum
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views.generic import DetailView, ListView
 
-from billing.models import Accruals, AccountTariff, Payments, Service, month_start
+from billing.models import Accruals, Payments, month_start
 
 from .filters import AccountFilter
 from .forms import AccountForm, ContractForm, ResidentForm

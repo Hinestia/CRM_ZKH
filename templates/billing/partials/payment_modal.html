@@ -1,7 +1,7 @@
-{% include "partials/modal_open.html" with modal_width="480px" %}
+{% load l10n %}{% include "partials/modal_open.html" with modal_width="480px" %}
 
   <div class="dialog-body">
-    Счёт № {{ account.account_number }} · текущий баланс
+    Счёт № {{ account.account_number|unlocalize }} · текущий баланс
     <span class="nums" style="{% if account.balance < 0 %}color: var(--color-debt);{% endif %}">
       {{ account.balance|floatformat:2 }} ₽
     </span>

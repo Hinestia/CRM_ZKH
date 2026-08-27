@@ -4,11 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}ЕИРЦ · учёт ЖКУ{% endblock %}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  {# Шрифт и иконки лежат локально: система работает в закрытом контуре. #}
+  <link rel="stylesheet" href="{% static 'vendor/inter/inter.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/phosphor/phosphor.css' %}">
   <link rel="stylesheet" href="{% static 'css/nocturne.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
@@ -23,7 +21,7 @@
     </div>
   {% endif %}
 
-  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
+  <script src="{% static 'vendor/htmx.min.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
   {% block extra_scripts %}{% endblock %}
 </body>

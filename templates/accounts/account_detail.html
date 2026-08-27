@@ -1,5 +1,6 @@
 {% extends "app_base.html" %}
-{% block title %}Счёт № {{ account.account_number }} · ЕИРЦ{% endblock %}
+{% load l10n %}
+{% block title %}Счёт № {{ account.account_number|unlocalize }} · ЕИРЦ{% endblock %}
 
 {% comment %}
 Карточка лицевого счёта — единый экран. Наниматель, проживающие,
@@ -15,7 +16,7 @@
     <div>
       <div class="eyebrow">Лицевой счёт</div>
       <div style="display: flex; align-items: baseline; gap: 12px;">
-        <h4 style="margin: 0;">№ {{ account.account_number }}</h4>
+        <h4 style="margin: 0;">№ {{ account.account_number|unlocalize }}</h4>
         <span class="tag tag-neutral">{{ account.get_full_address }}</span>
         {% if not account.status %}<span class="tag tag-debt">закрыт</span>{% endif %}
       </div>

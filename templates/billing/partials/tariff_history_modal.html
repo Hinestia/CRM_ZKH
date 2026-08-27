@@ -1,7 +1,7 @@
-{% include "partials/modal_open.html" with modal_width="600px" %}
+{% load l10n %}{% include "partials/modal_open.html" with modal_width="600px" %}
 
   <div class="text-muted" style="font-size: 12px;">
-    Лицевой счёт № {{ account.account_number }} · {{ account.get_full_address }}
+    Лицевой счёт № {{ account.account_number|unlocalize }} · {{ account.get_full_address }}
   </div>
 
   {% if history %}

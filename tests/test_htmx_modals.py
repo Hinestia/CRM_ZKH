@@ -301,3 +301,21 @@ class AccountListSearchTests(TestCase):
         body = response.content.decode()
         self.assertIn(str(self.payer.account_number), body)
         self.assertNotIn(str(self.debtor.account_number), body)
+
+
+class LocalAssetsTests(TestCase):
+    """Интерфейс не должен зависеть от внешних CDN: система стоит
+    в закрытом контуре, а без HTMX не работает ни одно модальное окно."""
+
+    def setUp(self):
+        self.client.force_login(make_employee("clerk", Role.STAFF))
+
+    def test_no_external_asset_references(self):
+        body = self.client.get(reverse("accounts:account_list")).content.decode()
+        for host in ("unpkg.com", "fonts.googleapis.com", "fonts.gstatic.com", "cdn.jsdelivr.net"):
+            self.assertNotIn(host, body)
+
+    def test_htmx_font_and_icons_served_locally(self):
+        body = self.client.get(reverse("accounts:account_list")).content.decode()
+        for asset in ("vendor/htmx.min.js", "vendor/inter/inter.css", "vendor/phosphor/phosphor.css"):
+            self.assertIn(asset, body)

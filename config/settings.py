@@ -106,7 +106,10 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = "ru-ru"
 TIME_ZONE = os.getenv("DJANGO_TIME_ZONE", "Europe/Moscow")
 USE_I18N = True
+USE_L10N = True
 USE_TZ = True
+# «17 800,91» вместо «17800.91» — как в макете и в печатных формах.
+USE_THOUSAND_SEPARATOR = True
 
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]

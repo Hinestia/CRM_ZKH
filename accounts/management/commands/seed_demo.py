@@ -8,7 +8,6 @@ import datetime as dt
 import random
 from decimal import Decimal
 
-from django.contrib.auth.models import Group
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -60,6 +59,21 @@ RESIDENTS = {
     4200507: [("Мельник", "Ольга", "Дмитриевна", dt.date(1975, 2, 11), True, "main")],
     4200508: [("Тихонов", "Алексей", "Николаевич", dt.date(1986, 10, 5), True, "main")],
     4200604: [("Дёмина", "Светлана", "Викторовна", dt.date(1994, 7, 19), True, "main")],
+}
+
+
+# Доля начисленного, которую вносит наниматель каждый месяц.
+# 1.00 — платит ровно (баланс ноль), меньше — копится долг,
+# больше — образуется переплата.
+PAYMENT_PROFILE = {
+    4200310: Decimal("0.60"),   # хронический должник
+    4200311: Decimal("1.00"),   # платит ровно
+    4200312: Decimal("1.08"),   # переплата
+    4200418: Decimal("0.90"),   # небольшая недоплата
+    4200419: Decimal("1.00"),
+    4200507: Decimal("0.00"),   # не платит вовсе
+    4200508: Decimal("1.05"),   # переплата
+    4200604: Decimal("1.00"),
 }
 
 
@@ -199,8 +213,9 @@ class Command(BaseCommand):
                 )
                 if not charged:
                     continue
-                # Часть счетов платит полностью, часть — с недоплатой.
-                ratio = random.choice([Decimal("1.00"), Decimal("1.00"), Decimal("0.6"), Decimal("0.0")])
+                # У каждого счёта свой платёжный профиль, чтобы в демо
+                # встречались все три состояния баланса: долг, ноль, переплата.
+                ratio = PAYMENT_PROFILE[account.account_number]
                 amount = (charged * ratio).quantize(Decimal("0.01"))
                 if amount > 0:
                     Payments.objects.create(

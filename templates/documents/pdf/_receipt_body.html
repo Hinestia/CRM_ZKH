@@ -1,4 +1,4 @@
-{% comment %}
+{% load l10n %}{% comment %}
 Тело одной квитанции. Используется и в одиночной квитанции, и в массовой
 выгрузке (по странице на счёт).
 {% endcomment %}
@@ -17,7 +17,7 @@
 <div style="display: flex; gap: 4mm; margin-bottom: 4mm;">
   <div class="box" style="flex: 1;">
     <div class="kv">
-      <div class="kv-row"><div class="kv-key">Лицевой счёт</div><div><b class="nums">{{ account_number }}</b></div></div>
+      <div class="kv-row"><div class="kv-key">Лицевой счёт</div><div><b class="nums">{{ account_number|unlocalize }}</b></div></div>
       <div class="kv-row"><div class="kv-key">Адрес</div><div>{{ address }}</div></div>
       <div class="kv-row"><div class="kv-key">Наниматель</div><div>{{ resident_name }}</div></div>
       <div class="kv-row"><div class="kv-key">Договор найма</div><div>№ {{ contract_number }} от {{ contract_date_from }}</div></div>

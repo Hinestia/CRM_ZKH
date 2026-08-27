@@ -60,6 +60,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Инлайновый display у раскрывающихся блоков перебивает [hidden]
+   из стилей браузера — возвращаем атрибуту приоритет. */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   background: var(--color-bg);

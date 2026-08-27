@@ -33,10 +33,6 @@ class EmployeeListView(LoginRequiredMixin, AdminRoleRequiredMixin, ListView):
         return context
 
 
-class EmployeeFormMixin(LoginRequiredMixin, AdminRoleRequiredMixin):
-    """Общая логика модальных окон создания/редактирования сотрудника."""
-
-
 def employee_form(request, pk=None):
     """HTMX-модалка сотрудника: GET — форма, POST — сохранение."""
     from .permissions import user_is_admin

@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError as DRFValidationError
+from rest_framework.fields import DateField
 from rest_framework.response import Response
 
 from users.permissions import IsAdminOrReadOnly, IsAdminRole
@@ -126,15 +127,11 @@ class AccrualViewSet(viewsets.ModelViewSet):
         from .tasks import monthly_accrual
 
         raw_period = request.data.get("period_month")
-        period = month_start(serializers_parse_date(raw_period)) if raw_period else None
+        period = None
+        if raw_period:
+            period = month_start(DateField().to_internal_value(raw_period))
         result = monthly_accrual(period_month=period.isoformat() if period else None)
         return Response(result)
-
-
-def serializers_parse_date(value):
-    from rest_framework.fields import DateField
-
-    return DateField().to_internal_value(value)
 
 
 class PaymentViewSet(viewsets.ModelViewSet):
