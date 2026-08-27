@@ -1,0 +1,42 @@
+{% extends "app_base.html" %}
+{% block title %}Сотрудники · ЕИРЦ{% endblock %}
+
+{% block content %}
+<div class="page">
+  <header class="page-header">
+    <h4 style="margin: 0;">Сотрудники</h4>
+    <span class="tag tag-outline">только администратор</span>
+    <button class="btn btn-primary" style="margin-left: auto;"
+            hx-get="{% url 'users:employee_create' %}" hx-target="#modal-root">
+      <i class="ph ph-plus"></i> Добавить сотрудника
+    </button>
+  </header>
+  <div class="page-body">
+    <table class="table">
+      <thead>
+        <tr><th>Сотрудник</th><th>Логин</th><th>Роль</th><th>Последний вход</th><th>Статус</th><th style="width: 100px;"></th></tr>
+      </thead>
+      <tbody>
+        {% for employee in employees %}
+          <tr>
+            <td>{{ employee.full_name|default:employee.username }}</td>
+            <td class="text-muted">{{ employee.username }}</td>
+            <td>
+              <span class="tag {% if employee.is_admin_role %}tag-accent{% else %}tag-neutral{% endif %}">
+                {{ employee.get_role_display }}
+              </span>
+            </td>
+            <td class="text-muted nums">{{ employee.last_login|date:"d.m.Y, H:i"|default:"—" }}</td>
+            <td>{% if employee.is_active %}активен{% else %}<span class="text-debt">заблокирован</span>{% endif %}</td>
+            <td style="text-align: right;">
+              <button class="btn btn-ghost btn-sm"
+                      hx-get="{% url 'users:employee_edit' employee.pk %}"
+                      hx-target="#modal-root">Изменить</button>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

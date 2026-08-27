@@ -1,0 +1,333 @@
+{% extends "app_base.html" %}
+{% block title %}Счёт № {{ account.account_number }} · ЕИРЦ{% endblock %}
+
+{% comment %}
+Карточка лицевого счёта — единый экран. Наниматель, проживающие,
+договор и тариф правятся через модальные окна HTMX: запрос уходит
+в hx-get, ответ (partial-шаблон) подставляется в #modal-root, страница
+не перезагружается.
+{% endcomment %}
+
+{% block content %}
+<div class="page">
+  <header style="display: flex; align-items: flex-end; gap: 16px;
+                 padding: 10px 24px 9px; border-bottom: 1px solid var(--color-divider);">
+    <div>
+      <div class="eyebrow">Лицевой счёт</div>
+      <div style="display: flex; align-items: baseline; gap: 12px;">
+        <h4 style="margin: 0;">№ {{ account.account_number }}</h4>
+        <span class="tag tag-neutral">{{ account.get_full_address }}</span>
+        {% if not account.status %}<span class="tag tag-debt">закрыт</span>{% endif %}
+      </div>
+    </div>
+    <div style="margin-left: auto; display: flex; gap: 8px;">
+      <a class="btn btn-secondary" href="{% url 'documents:receipt_pdf' account.pk %}?period={% now 'Y-m' %}">
+        <i class="ph ph-printer"></i> Квитанция
+      </a>
+      <a class="btn btn-secondary" href="{% url 'accounts:account_list' %}">
+        <i class="ph ph-arrow-left"></i> К списку
+      </a>
+      <button class="btn btn-primary"
+              hx-get="{% url 'accounts:account_edit' account.pk %}"
+              hx-target="#modal-root">
+        <i class="ph ph-pencil-simple"></i> Изменить реквизиты
+      </button>
+    </div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; display: grid;
+              grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) 292px;
+              gap: 1px; background: var(--color-divider);">
+
+    {# ── Колонка 1: адрес, помещение, наниматель ── #}
+    <section style="background: var(--color-bg); padding: 12px 16px;
+                    display: flex; flex-direction: column; gap: 10px; overflow: auto;">
+      <div class="eyebrow">Адрес и помещение</div>
+      <div style="display: grid; grid-template-columns: 1fr 64px 56px 64px 56px; gap: 8px;">
+        <div class="field"><label>Улица</label>
+          <input class="input" value="{{ account.street }}" readonly></div>
+        <div class="field"><label>Дом</label>
+          <input class="input" value="{{ account.house_num }}" readonly></div>
+        <div class="field"><label>Литера</label>
+          <input class="input" value="{{ account.house_lit }}" readonly></div>
+        <div class="field"><label>Кв.</label>
+          <input class="input" value="{{ account.flat_num }}" readonly></div>
+        <div class="field"><label>Литера</label>
+          <input class="input" value="{{ account.flat_lit }}" readonly></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+                  border-radius: var(--radius-md); background: var(--color-surface);">
+        <i class="ph ph-map-pin" style="color: var(--color-accent);"></i>
+        <span style="font-size: 14px;">{{ account.get_full_address }}</span>
+      </div>
+      <div class="grid-3">
+        <div class="field"><label>Площадь общая, м²</label>
+          <input class="input nums" value="{{ account.total_s }}" readonly></div>
+        <div class="field"><label>Жилая, м²</label>
+          <input class="input nums" value="{{ account.living_s }}" readonly></div>
+        <div class="field"><label>Жильцов</label>
+          <input class="input nums" value="{{ account.resident_count }}" readonly></div>
+      </div>
+
+      <div class="rule" style="margin: 2px 0;"></div>
+
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div class="eyebrow">Наниматель</div>
+        {% if main_resident %}
+          <button class="btn btn-ghost btn-sm" style="margin-left: auto;"
+                  hx-get="{% url 'accounts:resident_edit' account.pk main_resident.pk %}"
+                  hx-target="#modal-root">
+            <i class="ph ph-pencil-simple"></i> Изменить
+          </button>
+        {% else %}
+          <button class="btn btn-primary btn-sm" style="margin-left: auto;"
+                  hx-get="{% url 'accounts:resident_create' account.pk %}?main=1"
+                  hx-target="#modal-root">
+            <i class="ph ph-plus"></i> Новый наниматель
+          </button>
+        {% endif %}
+      </div>
+
+      {% if main_resident %}
+        <div style="padding: 10px 12px; border-radius: var(--radius-md);
+                    background: var(--color-surface); font-size: 13px;">
+          <div style="font-family: var(--font-heading); font-size: 15px; margin-bottom: 6px;">
+            {{ main_resident.full_name }}
+          </div>
+          <div style="display: grid; grid-template-columns: 110px 1fr; gap: 4px 14px;">
+            <div class="text-muted">Дата рождения</div><div>{{ main_resident.birth_date|date:"d.m.Y"|default:"—" }}</div>
+            <div class="text-muted">Паспорт</div><div>{{ main_resident.passport_full|default:"—" }}</div>
+            <div class="text-muted">Кем выдан</div><div>{{ main_resident.passport_issued_by|default:"—" }}</div>
+            <div class="text-muted">СНИЛС</div><div>{{ main_resident.snils|default:"—" }}</div>
+            <div class="text-muted">Телефон</div><div>{{ main_resident.phone|default:"—" }}</div>
+            <div class="text-muted">Email</div><div>{{ main_resident.email|default:"—" }}</div>
+          </div>
+        </div>
+      {% else %}
+        <div class="text-muted" style="font-size: 13px; padding: 10px 12px;
+             border-radius: var(--radius-md); background: var(--color-surface);">
+          Наниматель по счёту не заведён. Без него договор и квитанция
+          сформируются без ФИО и паспортных данных.
+        </div>
+      {% endif %}
+    </section>
+
+    {# ── Колонка 2: проживающие, тариф, договор ── #}
+    <section style="background: var(--color-bg); padding: 12px 16px;
+                    display: flex; flex-direction: column; gap: 9px; overflow: auto;">
+      <div style="display: flex; align-items: center;">
+        <div class="eyebrow">Проживающие · {{ residents|length }}</div>
+        <button class="btn btn-ghost btn-sm" style="margin-left: auto;"
+                hx-get="{% url 'accounts:resident_create' account.pk %}"
+                hx-target="#modal-root">
+          <i class="ph ph-user-plus"></i> Добавить
+        </button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        {% for person in residents %}
+          <div style="display: flex; align-items: center; gap: 9px; padding: 5px 10px;
+                      border-radius: var(--radius-md); background: var(--color-surface);">
+            <div class="avatar avatar-sm">{{ person.initials }}</div>
+            <div style="min-width: 0; flex: 1;">
+              <div style="font-size: 13px;">{{ person.full_name }}</div>
+              <div class="text-muted" style="font-size: 11px;">
+                {{ person.relation_label }}
+                {% if person.birth_date %} · {{ person.birth_date|date:"d.m.Y" }}{% endif %}
+                {% if person.registered_from %} · рег. {{ person.registered_from|date:"d.m.Y" }}{% endif %}
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-icon" style="width: 28px; height: 28px;"
+                    title="Изменить"
+                    hx-get="{% url 'accounts:resident_edit' account.pk person.pk %}"
+                    hx-target="#modal-root">
+              <i class="ph ph-pencil-simple"></i>
+            </button>
+          </div>
+        {% empty %}
+          <div class="text-muted" style="font-size: 13px;">Проживающие не заведены.</div>
+        {% endfor %}
+      </div>
+
+      <div class="rule" style="margin: 2px 0;"></div>
+
+      <div class="eyebrow">Тариф</div>
+      <div style="padding: 8px 11px; border-radius: var(--radius-md);
+                  background: var(--color-surface); display: flex; flex-direction: column; gap: 6px;">
+        {% for tariff in active_tariffs %}
+          <div style="display: flex; align-items: baseline; gap: 8px; font-size: 13px;">
+            <span>{{ tariff.service.name }}</span>
+            <span class="text-muted nums" style="margin-left: auto;">
+              {{ tariff.price }} {{ tariff.service.get_unit_display }}
+            </span>
+          </div>
+          <div class="text-muted" style="font-size: 11px; margin-top: -4px;">
+            действует с {{ tariff.date_from|date:"d.m.Y" }}
+          </div>
+        {% empty %}
+          <div class="text-muted" style="font-size: 13px;">
+            Тарифы по счёту не назначены — автоначисление его пропустит.
+          </div>
+        {% endfor %}
+        <div style="display: flex; gap: 10px; align-items: center; margin-top: 2px;">
+          {% if is_admin_role %}
+            <button class="btn btn-secondary btn-sm"
+                    hx-get="{% url 'billing:tariff_change' account.pk %}"
+                    hx-target="#modal-root">Сменить тариф</button>
+          {% endif %}
+          <a href="#" style="font-size: 12px;"
+             hx-get="{% url 'billing:tariff_history' account.pk %}"
+             hx-target="#modal-root">история тарифов</a>
+        </div>
+      </div>
+
+      <div class="eyebrow">Договор</div>
+      <div style="padding: 8px 11px; border-radius: var(--radius-md);
+                  background: var(--color-surface); display: flex; flex-direction: column; gap: 6px;">
+        {% if active_contract %}
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="font-family: var(--font-heading); font-size: 15px;">
+              № {{ active_contract.contract_number }}
+            </div>
+            <span class="tag tag-accent" style="margin-left: auto;">открыт</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px 14px; font-size: 13px;">
+            <div class="text-muted">Начало</div><div>{{ active_contract.date_from|date:"d.m.Y" }}</div>
+            <div class="text-muted">Окончание</div><div>{{ active_contract.date_to|date:"d.m.Y"|default:"бессрочно" }}</div>
+          </div>
+        {% else %}
+          <div class="text-muted" style="font-size: 13px;">Действующего договора нет.</div>
+        {% endif %}
+        <div style="display: flex; gap: 8px; margin-top: 2px;">
+          {% if active_contract %}
+            <a class="btn btn-primary btn-sm"
+               href="{% url 'documents:contract_docx_by_id' account.pk active_contract.pk %}">
+              <i class="ph ph-file-text"></i> Сформировать договор
+            </a>
+          {% endif %}
+          <button class="btn btn-secondary btn-sm"
+                  hx-get="{% url 'accounts:contract_create' account.pk %}"
+                  hx-target="#modal-root">Новый договор</button>
+        </div>
+      </div>
+    </section>
+
+    {# ── Колонка 3: баланс и действия ── #}
+    <section style="background: var(--color-bg); padding: 12px 14px;
+                    display: flex; flex-direction: column; gap: 9px; overflow: auto;">
+      <div class="eyebrow">Баланс</div>
+      {% if account.balance < 0 %}
+        {% include "accounts/partials/balance_card.html" with color="var(--color-debt)" label="Задолженность" %}
+      {% elif account.balance > 0 %}
+        {% include "accounts/partials/balance_card.html" with color="var(--color-credit)" label="Переплата" %}
+      {% else %}
+        {% include "accounts/partials/balance_card.html" with color="var(--color-text)" label="Расчёты закрыты" %}
+      {% endif %}
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px;">
+        <div style="padding: 8px 10px; border-radius: var(--radius-md); background: var(--color-surface);">
+          <div class="text-muted" style="font-size: 11px;">Начислено за месяц</div>
+          <div class="nums" style="font-size: 15px;">{{ accrued_this_month|floatformat:2 }}</div>
+        </div>
+        <div style="padding: 8px 10px; border-radius: var(--radius-md); background: var(--color-surface);">
+          <div class="text-muted" style="font-size: 11px;">Оплачено</div>
+          <div class="nums" style="font-size: 15px;">{{ paid_this_month|floatformat:2 }}</div>
+        </div>
+      </div>
+
+      <button class="btn btn-secondary btn-block"
+              hx-get="{% url 'billing:payment_create' account.pk %}"
+              hx-target="#modal-root">
+        <i class="ph ph-currency-rub"></i> Внести оплату
+      </button>
+
+      <div class="rule"></div>
+      <div class="eyebrow">Документы</div>
+      <div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px;">
+        <a href="{% url 'documents:receipt_pdf' account.pk %}?period={% now 'Y-m' %}">
+          Квитанция за текущий период (PDF)
+        </a>
+        <a href="{% url 'documents:contract_docx' account.pk %}">
+          Договор найма (DOCX)
+        </a>
+        <a href="{% url 'billing:payment_list' %}?account={{ account.pk }}">
+          Все платежи по счёту
+        </a>
+      </div>
+    </section>
+  </div>
+
+  {# ── История начислений ── #}
+  <section style="border-top: 1px solid var(--color-divider); padding: 10px 24px 12px;
+                  display: flex; flex-direction: column; gap: 6px; height: 240px; flex: none;">
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <div class="eyebrow">История начислений</div>
+      <div class="text-muted" style="font-size: 11px; display: flex; align-items: center; gap: 5px;">
+        <i class="ph ph-lock-simple"></i> закрытые периоды недоступны для правки
+      </div>
+      {% if is_admin_role %}
+        <a class="btn btn-ghost btn-sm" style="margin-left: auto;"
+           href="{% url 'billing:accrual_list' %}">Все периоды</a>
+      {% endif %}
+    </div>
+    <div style="display: grid; grid-template-columns: 140px 1fr 120px 120px 130px 34px;
+                gap: 0 12px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+                color: var(--color-neutral-500); padding: 0 8px 6px;
+                border-bottom: 1px solid var(--color-divider);">
+      <div>Период</div><div>Услуги</div>
+      <div style="text-align: right;">Начислено</div>
+      <div style="text-align: right;">Оплачено</div>
+      <div style="text-align: right;">Долг</div><div></div>
+    </div>
+    <div style="flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column;">
+      {% for row in periods %}
+        <div style="border-bottom: 1px solid var(--color-divider);">
+          <button type="button"
+                  onclick="this.nextElementSibling.hidden = !this.nextElementSibling.hidden;
+                           this.querySelector('i').className =
+                             this.nextElementSibling.hidden ? 'ph ph-caret-right' : 'ph ph-caret-down';"
+                  style="display: grid; grid-template-columns: 140px 1fr 120px 120px 130px 34px;
+                         gap: 0 12px; align-items: center; width: 100%; text-align: left;
+                         font: inherit; font-size: 14px; cursor: pointer; border: 0;
+                         background: transparent; padding: 7px 8px;
+                         color: {% if row.is_closed %}var(--color-neutral-500){% else %}var(--color-text){% endif %};">
+            <div style="display: flex; align-items: center; gap: 7px;">
+              <i class="ph ph-caret-right" style="font-size: 12px; opacity: 0.7;"></i>{{ row.label }}
+            </div>
+            <div class="text-muted" style="font-size: 13px;">{{ row.services|length }} усл.</div>
+            <div class="nums" style="text-align: right;">{{ row.charged|floatformat:2 }}</div>
+            <div class="nums" style="text-align: right;">{{ row.paid|floatformat:2 }}</div>
+            <div class="nums" style="text-align: right;
+                 {% if row.debt > 0 %}color: var(--color-debt);{% else %}color: var(--color-neutral-600);{% endif %}">
+              {% if row.debt > 0 %}{{ row.debt|floatformat:2 }}{% else %}—{% endif %}
+            </div>
+            <div style="text-align: center; opacity: 0.7;">
+              <i class="{% if row.is_closed %}ph ph-lock-simple{% else %}ph ph-pencil-simple-line{% endif %}"></i>
+            </div>
+          </button>
+          <div hidden style="padding: 4px 8px 12px 40px; display: grid;
+                             grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 24px;">
+            {% for accrual in row.services %}
+              <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px;
+                          padding: 3px 0; border-bottom: 1px solid color-mix(in srgb, var(--color-text) 7%, transparent);">
+                <span class="text-muted">{{ accrual.service.name }}</span>
+                <span style="display: flex; gap: 8px; align-items: center;">
+                  <span class="nums">{{ accrual.accrued|floatformat:2 }}</span>
+                  {% if not accrual.is_closed %}
+                    <a href="#" title="Изменить"
+                       hx-get="{% url 'billing:accrual_edit' accrual.pk %}"
+                       hx-target="#modal-root"><i class="ph ph-pencil-simple"></i></a>
+                  {% endif %}
+                </span>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% empty %}
+        <div class="text-muted" style="font-size: 13px; padding: 12px 8px;">
+          Начислений по счёту пока нет.
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "documents/pdf/base_pdf.html" %}
+{% block title %}Квитанция · {{ period_label }}{% endblock %}
+
+{% block body %}
+{% include "documents/pdf/_receipt_body.html" %}
+{% endblock %}

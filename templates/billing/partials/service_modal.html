@@ -1,0 +1,21 @@
+{% include "partials/modal_open.html" with modal_width="480px" %}
+
+  <form {% if service %}hx-post="{% url 'billing:service_edit' service.pk %}"
+        {% else %}hx-post="{% url 'billing:service_create' %}"{% endif %}
+        hx-target="#modal-root" hx-swap="innerHTML"
+        style="display: flex; flex-direction: column; gap: var(--space-3);">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="dialog-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+    {% include "partials/field.html" with field=form.name %}
+    <div class="grid-2">
+      {% include "partials/field.html" with field=form.base_price %}
+      {% include "partials/field.html" with field=form.unit %}
+    </div>
+    <label class="checkbox">{{ form.active }} Услуга действует</label>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-primary">Сохранить</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}

@@ -1,0 +1,56 @@
+{% extends "app_base.html" %}
+{% block title %}Начисления · ЕИРЦ{% endblock %}
+
+{% block content %}
+<div class="page">
+  <header class="page-header">
+    <h4 style="margin: 0;">Начисления по периодам</h4>
+    <span class="tag tag-outline">только администратор</span>
+    <div style="margin-left: auto; display: flex; gap: 8px;">
+      <button class="btn btn-secondary"
+              hx-get="{% url 'billing:close_period' %}" hx-target="#modal-root">
+        <i class="ph ph-lock-simple"></i> Закрыть период
+      </button>
+      <button class="btn btn-primary"
+              hx-get="{% url 'billing:run_accrual' %}" hx-target="#modal-root">
+        <i class="ph ph-calculator"></i> Начислить
+      </button>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <div class="text-muted" style="font-size: 12px; margin-bottom: 12px; display: flex; gap: 6px; align-items: center;">
+      <i class="ph ph-info"></i>
+      Автоначисление выполняет Celery Beat ежемесячно; ручной запуск идемпотентен
+      и дублей не создаёт.
+    </div>
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Период</th><th>Счетов</th><th>Записей</th>
+          <th style="text-align: right;">Начислено, ₽</th><th>Состояние</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in periods %}
+          <tr>
+            <td>{{ row.period_month|date:"F Y" }}</td>
+            <td class="nums">{{ row.accounts }}</td>
+            <td class="nums">{{ row.records }}</td>
+            <td class="nums" style="text-align: right;">{{ row.total|floatformat:2 }}</td>
+            <td>
+              {% if row.open_records %}
+                <span class="tag tag-outline">открыт · {{ row.open_records }} записей</span>
+              {% else %}
+                <span class="tag tag-neutral"><i class="ph ph-lock-simple"></i>&nbsp;закрыт</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-muted">Начислений ещё не было.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

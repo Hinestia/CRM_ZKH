@@ -1,0 +1,17 @@
+{% include "partials/modal_open.html" with modal_width="480px" %}
+
+  <div class="dialog-body">
+    После закрытия начисления периода становятся доступны только для чтения:
+    формы и API отклоняют любые изменения.
+  </div>
+  <form hx-post="{% url 'billing:close_period' %}" hx-target="#modal-root" hx-swap="innerHTML"
+        style="display: flex; flex-direction: column; gap: var(--space-3);">
+    {% csrf_token %}
+    {% include "partials/field.html" with field=form.period_month %}
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-primary">Закрыть период</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}

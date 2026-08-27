@@ -1,0 +1,50 @@
+{% comment %}
+Модалка нанимателя/проживающего с полными паспортными данными.
+Отправка формы уходит в hx-post; при успехе сервер отвечает 204 + HX-Redirect.
+{% endcomment %}
+{% include "partials/modal_open.html" with modal_width="720px" %}
+
+  <form {% if resident %}hx-post="{% url 'accounts:resident_edit' account.pk resident.pk %}"
+        {% else %}hx-post="{% url 'accounts:resident_create' account.pk %}{% if form.initial.is_main %}?main=1{% endif %}"{% endif %}
+        hx-target="#modal-root" hx-swap="innerHTML"
+        style="display: flex; flex-direction: column; gap: var(--space-3);">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="dialog-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+
+    <div class="grid-3">
+      {% include "partials/field.html" with field=form.last_name %}
+      {% include "partials/field.html" with field=form.first_name %}
+      {% include "partials/field.html" with field=form.third_name %}
+      {% include "partials/field.html" with field=form.birth_date %}
+      {% include "partials/field.html" with field=form.snils %}
+      {% include "partials/field.html" with field=form.phone %}
+      {% include "partials/field.html" with field=form.passport_series %}
+      {% include "partials/field.html" with field=form.passport_number %}
+      {% include "partials/field.html" with field=form.passport_issue_date %}
+      {% include "partials/field.html" with field=form.passport_issued_by css_class="span-2" %}
+      {% include "partials/field.html" with field=form.email %}
+      {% include "partials/field.html" with field=form.birth_place css_class="span-3" %}
+    </div>
+
+    <div class="grid-3" style="padding-top: 4px; border-top: 1px solid var(--color-divider);">
+      {% include "partials/field.html" with field=form.relation %}
+      {% include "partials/field.html" with field=form.registered_from %}
+      <div class="field" style="display: flex; flex-direction: column; justify-content: flex-end; gap: 8px;">
+        <label class="checkbox">{{ form.counted_in_accrual }} Учитывать в начислении</label>
+        <label class="checkbox">{{ form.is_main }} Наниматель по счёту</label>
+        {% if form.is_main.errors %}<div class="field-error">{{ form.is_main.errors.0 }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="dialog-actions">
+      {% if resident and not resident.is_main %}
+        <button type="button" class="btn btn-danger" style="margin-right: auto;"
+                hx-get="{% url 'accounts:resident_delete' account.pk resident.pk %}"
+                hx-target="#modal-root">Удалить</button>
+      {% endif %}
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-primary">Сохранить</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}

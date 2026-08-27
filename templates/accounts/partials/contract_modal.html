@@ -1,0 +1,33 @@
+{% include "partials/modal_open.html" with modal_width="520px" %}
+
+  <form {% if contract %}hx-post="{% url 'accounts:contract_edit' account.pk contract.pk %}"
+        {% else %}hx-post="{% url 'accounts:contract_create' account.pk %}"{% endif %}
+        hx-target="#modal-root" hx-swap="innerHTML"
+        style="display: flex; flex-direction: column; gap: var(--space-3);">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="dialog-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+
+    {% if current_contract and not contract %}
+      <div class="dialog-body">
+        Действующий договор № {{ current_contract.contract_number }} будет закрыт
+        датой, предшествующей началу нового.
+      </div>
+    {% endif %}
+
+    <div class="grid-3">
+      {% include "partials/field.html" with field=form.contract_number %}
+      {% include "partials/field.html" with field=form.date_from %}
+      {% include "partials/field.html" with field=form.date_to %}
+    </div>
+
+    {% if current_contract and not contract %}
+      <label class="checkbox">{{ form.close_previous }} {{ form.close_previous.label }}</label>
+    {% endif %}
+
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-primary">{% if contract %}Сохранить{% else %}Создать{% endif %}</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}

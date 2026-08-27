@@ -1,0 +1,21 @@
+{% include "partials/modal_open.html" with modal_width="480px" %}
+
+  <div class="dialog-body">
+    Начисление создаст записи по действующим тарифам для всех активных
+    лицевых счетов. Операция идемпотентна: уже существующие начисления
+    за период будут пропущены.
+  </div>
+  <form hx-post="{% url 'billing:run_accrual' %}" hx-target="#modal-root" hx-swap="innerHTML"
+        style="display: flex; flex-direction: column; gap: var(--space-3);">
+    {% csrf_token %}
+    <div class="field">
+      <label for="period">Расчётный период</label>
+      <input class="input" type="date" id="period" name="period_month" value="{{ period|date:'Y-m-d' }}">
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-primary">Начислить</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}

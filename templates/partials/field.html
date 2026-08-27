@@ -1,0 +1,7 @@
+{% comment %}Одно поле формы с подписью и ошибкой. Ожидает `field`.{% endcomment %}
+<div class="field {{ css_class }}">
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {{ field }}
+  {% if field.help_text %}<div class="text-muted" style="font-size: 11px; margin-top: 3px;">{{ field.help_text }}</div>{% endif %}
+  {% if field.errors %}<div class="field-error">{{ field.errors.0 }}</div>{% endif %}
+</div>

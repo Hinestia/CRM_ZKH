@@ -1,0 +1,42 @@
+{% include "partials/modal_open.html" with modal_width="640px" %}
+
+  <form {% if account %}hx-post="{% url 'accounts:account_edit' account.pk %}"
+        {% else %}hx-post="{% url 'accounts:account_create' %}"{% endif %}
+        hx-target="#modal-root" hx-swap="innerHTML"
+        style="display: flex; flex-direction: column; gap: var(--space-3);">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="dialog-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+
+    <div class="grid-3">
+      {% include "partials/field.html" with field=form.account_number %}
+      {% include "partials/field.html" with field=form.street css_class="span-2" %}
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px;">
+      {% include "partials/field.html" with field=form.house_num %}
+      {% include "partials/field.html" with field=form.house_lit %}
+      {% include "partials/field.html" with field=form.flat_num %}
+      {% include "partials/field.html" with field=form.flat_lit %}
+    </div>
+    <div class="grid-3">
+      {% include "partials/field.html" with field=form.total_s %}
+      {% include "partials/field.html" with field=form.living_s %}
+      {% include "partials/field.html" with field=form.resident_count %}
+    </div>
+    <div class="grid-2">
+      {% include "partials/field.html" with field=form.manager %}
+      <div class="field" style="display: flex; align-items: flex-end;">
+        <label class="checkbox">{{ form.status }} Счёт активен</label>
+      </div>
+    </div>
+    <div class="dialog-body">
+      Адрес во всех документах собирается методом
+      <code>Account.get_full_address()</code> — формат меняется в одном месте.
+    </div>
+
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-primary">Сохранить</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}

@@ -1,0 +1,47 @@
+{% extends "app_base.html" %}
+{% block title %}Лицевые счета · ЕИРЦ{% endblock %}
+
+{% block content %}
+<div class="page">
+  <header class="page-header">
+    <h4 style="margin: 0;">Лицевые счета</h4>
+    <span class="text-muted" style="font-size: 13px;">{{ total_count }} записей</span>
+    <button class="btn btn-primary" style="margin-left: auto;"
+            hx-get="{% url 'accounts:account_create' %}"
+            hx-target="#modal-root">
+      <i class="ph ph-plus"></i> Новый счёт
+    </button>
+  </header>
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <i class="ph ph-magnifying-glass"></i>
+      <input class="input" type="search" name="q" value="{{ query }}"
+             placeholder="Адрес, ФИО, номер счёта"
+             hx-get="{% url 'accounts:account_list' %}"
+             hx-trigger="input changed delay:300ms, search"
+             hx-target="#account-table"
+             hx-include="[name='balance_state']"
+             hx-push-url="true">
+    </div>
+    <input type="hidden" name="balance_state" value="{{ balance_state }}">
+    <div style="display: flex; gap: 6px;">
+      {% url 'accounts:account_list' as list_url %}
+      <a class="chip {% if not balance_state %}is-active{% endif %}"
+         href="{{ list_url }}?q={{ query|urlencode }}">Все</a>
+      <a class="chip {% if balance_state == 'debt' %}is-active{% endif %}"
+         href="{{ list_url }}?q={{ query|urlencode }}&balance_state=debt">С задолженностью</a>
+      <a class="chip {% if balance_state == 'credit' %}is-active{% endif %}"
+         href="{{ list_url }}?q={{ query|urlencode }}&balance_state=credit">Переплата</a>
+    </div>
+    <a class="btn btn-secondary" style="margin-left: auto;"
+       href="{% url 'documents:report_pdf' 'debtors' %}">
+      <i class="ph ph-download-simple"></i> Реестр долгов
+    </a>
+  </div>
+
+  <div class="page-body" style="padding-top: 0;" id="account-table">
+    {% include "accounts/partials/account_table.html" %}
+  </div>
+</div>
+{% endblock %}

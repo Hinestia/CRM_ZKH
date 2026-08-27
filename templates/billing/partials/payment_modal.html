@@ -1,0 +1,27 @@
+{% include "partials/modal_open.html" with modal_width="480px" %}
+
+  <div class="dialog-body">
+    Счёт № {{ account.account_number }} · текущий баланс
+    <span class="nums" style="{% if account.balance < 0 %}color: var(--color-debt);{% endif %}">
+      {{ account.balance|floatformat:2 }} ₽
+    </span>
+  </div>
+
+  <form hx-post="{% url 'billing:payment_create' account.pk %}"
+        hx-target="#modal-root" hx-swap="innerHTML"
+        style="display: flex; flex-direction: column; gap: var(--space-3);">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="dialog-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+    <div class="grid-2">
+      {% include "partials/field.html" with field=form.pay_date %}
+      {% include "partials/field.html" with field=form.sum %}
+      {% include "partials/field.html" with field=form.method %}
+      {% include "partials/field.html" with field=form.comment %}
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-primary">Провести платёж</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}
