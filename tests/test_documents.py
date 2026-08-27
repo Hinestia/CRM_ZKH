@@ -1,0 +1,159 @@
+"""Генерация печатных форм: договор .docx и PDF-квитанции/отчёты."""
+import datetime as dt
+import io
+import re
+import zipfile
+from decimal import Decimal
+
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+
+from documents.utils import THIN_SPACE, amount_in_words, date_long_ru, money, period_ru
+from users.models import Role
+
+from .factories import (
+    make_account,
+    make_accrual,
+    make_contract,
+    make_employee,
+    make_payment,
+    make_resident,
+    make_service,
+    make_tariff,
+)
+
+PERIOD = dt.date(2026, 8, 1)
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+class FormattingTests(TestCase):
+    def test_money_uses_russian_separators(self):
+        # Разряды разделяет неразрывный пробел — сумма не переносится.
+        self.assertEqual(money(Decimal("4682.70")), f"4{THIN_SPACE}682,70")
+        self.assertEqual(money(Decimal("-15902.10")), f"−15{THIN_SPACE}902,10")
+        self.assertEqual(money(Decimal("123.45")), "123,45")
+        self.assertEqual(money(Decimal("0")), "0,00")
+        self.assertEqual(money(None), "0,00")
+
+    def test_amount_in_words_declines_correctly(self):
+        self.assertEqual(
+            amount_in_words(Decimal("4682.70")),
+            "четыре тысячи шестьсот восемьдесят два рубля 70 коп.",
+        )
+        self.assertEqual(
+            amount_in_words(Decimal("1201.00")), "одна тысяча двести один рубль 00 коп."
+        )
+        self.assertEqual(amount_in_words(Decimal("0")), "ноль рублей 00 коп.")
+
+    def test_dates_and_periods(self):
+        self.assertEqual(date_long_ru(dt.date(2026, 8, 27)), "27 августа 2026 г.")
+        self.assertEqual(period_ru(dt.date(2026, 8, 1)), "Август 2026")
+
+
+class DocumentDownloadTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("make_contract_template")
+
+    def setUp(self):
+        self.account = make_account()
+        self.resident = make_resident(self.account)
+        self.contract = make_contract(self.account)
+        self.service = make_service()
+        make_tariff(self.account, self.service, "22.90", dt.date(2026, 1, 1))
+        make_accrual(self.account, self.service, PERIOD, "1241.18")
+        make_payment(self.account, "500.00")
+        self.client.force_login(make_employee("clerk", Role.STAFF))
+
+    def docx_text(self, content: bytes) -> str:
+        archive = zipfile.ZipFile(io.BytesIO(content))
+        return re.sub(r"<[^>]+>", "", archive.read("word/document.xml").decode("utf-8"))
+
+    def test_contract_docx_downloads_with_correct_mime(self):
+        response = self.client.get(
+            reverse("documents:contract_docx", args=[self.account.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], DOCX_MIME)
+        self.assertIn("attachment", response["Content-Disposition"])
+
+    def test_contract_contains_rendered_values_not_placeholders(self):
+        response = self.client.get(
+            reverse("documents:contract_docx", args=[self.account.pk])
+        )
+        text = self.docx_text(response.content)
+        self.assertNotIn("{{", text)
+        self.assertNotIn("{%", text)
+
+    def test_contract_uses_the_single_address_format(self):
+        response = self.client.get(
+            reverse("documents:contract_docx", args=[self.account.pk])
+        )
+        text = self.docx_text(response.content)
+        self.assertIn(self.account.get_full_address(), text)
+        self.assertIn(self.resident.full_name, text)
+        self.assertIn(self.contract.contract_number, text)
+
+    def test_receipt_pdf_downloads(self):
+        response = self.client.get(
+            reverse("documents:receipt_pdf", args=[self.account.pk]) + "?period=2026-08"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response.content.startswith(b"%PDF"))
+
+    def test_receipt_batch_generates_single_pdf(self):
+        make_account()
+        response = self.client.post(
+            reverse("documents:receipt_batch"), {"period": "2026-08"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b"%PDF"))
+
+    def test_all_reports_generate(self):
+        for key in ("accruals", "payments", "debtors", "turnover", "contracts"):
+            with self.subTest(report=key):
+                response = self.client.get(
+                    reverse("documents:report_pdf", args=[key]) + "?period=2026-08"
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.content.startswith(b"%PDF"))
+
+    def test_unknown_report_redirects(self):
+        response = self.client.get(reverse("documents:report_pdf", args=["unknown"]))
+        self.assertEqual(response.status_code, 302)
+
+    def test_documents_require_authentication(self):
+        self.client.logout()
+        response = self.client.get(
+            reverse("documents:receipt_pdf", args=[self.account.pk])
+        )
+        self.assertEqual(response.status_code, 302)
+
+
+class ReceiptContentTests(TestCase):
+    """Сальдо в квитанции сходится с движением по счёту."""
+
+    def setUp(self):
+        self.account = make_account()
+        make_resident(self.account)
+        self.service = make_service()
+        make_accrual(self.account, self.service, PERIOD, "1000.00")
+        make_payment(self.account, "400.00", dt.date(2026, 8, 15))
+
+    def test_receipt_saldo_arithmetic(self):
+        from documents.generators import receipt_context
+
+        context = receipt_context(self.account, PERIOD)
+        self.assertEqual(context["charged"], f"1{THIN_SPACE}000,00")
+        self.assertEqual(context["paid"], "400,00")
+        self.assertEqual(context["opening"], "0,00")
+        self.assertEqual(context["closing"], "−600,00")
+        self.assertEqual(context["to_pay"], "600,00")
+
+    def test_receipt_address_comes_from_single_source(self):
+        from documents.generators import receipt_context
+
+        context = receipt_context(self.account, PERIOD)
+        self.assertEqual(context["address"], self.account.get_full_address())

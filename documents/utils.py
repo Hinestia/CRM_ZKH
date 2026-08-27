@@ -14,8 +14,13 @@ MONTHS_GENITIVE = (
 )
 
 
+# Разряды разделяет неразрывный пробел: в квитанции и договоре сумма
+# не должна переноситься по строкам.
+THIN_SPACE = "\u00a0"
+
+
 def money(value: Decimal | float | int | None) -> str:
-    """«4 682,70» — денежный формат с неразрывным пробелом-разделителем."""
+    """«4\u00a0682,70» — денежный формат с неразрывным пробелом-разделителем."""
     if value is None:
         return "0,00"
     quantized = Decimal(value).quantize(Decimal("0.01"))
@@ -25,7 +30,7 @@ def money(value: Decimal | float | int | None) -> str:
     while integer:
         groups.insert(0, integer[-3:])
         integer = integer[:-3]
-    return f"{sign}{' '.join(groups)},{fraction}"
+    return f"{sign}{THIN_SPACE.join(groups)},{fraction}"
 
 
 def date_ru(value: dt.date | None) -> str:

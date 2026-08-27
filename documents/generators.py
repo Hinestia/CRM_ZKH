@@ -43,7 +43,12 @@ def account_context(account) -> dict:
 
     Адрес берётся из ``Account.get_full_address()`` — единой точки
     формирования адреса в системе.
+
+    Баланс перечитывается из базы: сигналы обновляют строку счёта
+    напрямую (``F``-выражение), поэтому переданный экземпляр может
+    держать устаревшее значение, а печатать устаревшее сальдо нельзя.
     """
+    account.refresh_from_db(fields=["balance"])
     resident = account.main_resident
     contract = account.active_contract
     return {
@@ -146,6 +151,9 @@ def build_contract_docx(account, contract=None) -> tuple[bytes, str]:
 def receipt_context(account, period: dt.date) -> dict:
     """Данные квитанции за расчётный период."""
     period = month_start(period)
+    # account_context ниже перечитает баланс; здесь он нужен раньше,
+    # поэтому обновляем его до расчёта сальдо.
+    account.refresh_from_db(fields=["balance"])
     accruals = (
         Accruals.objects.filter(account=account, period_month=period)
         .select_related("service")
