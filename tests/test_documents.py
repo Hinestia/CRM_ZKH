@@ -195,3 +195,50 @@ class NumberFormattingInTemplatesTests(TestCase):
         """Суммы, наоборот, разделяются неразрывным пробелом: «4 682,70»."""
         body = self.client.get(self.account.get_absolute_url()).content.decode()
         self.assertIn(f"4{THIN_SPACE}682,70", body)
+
+
+class ContractResidentFiguresTests(TestCase):
+    """В договоре число проживающих не должно расходиться со списком."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("make_contract_template", "--force")
+
+    def setUp(self):
+        self.account = make_account(resident_count=0)
+        make_resident(self.account, is_main=True)
+        make_resident(
+            self.account,
+            last_name="Соколов",
+            first_name="Карим",
+            is_main=False,
+            relation="child",
+            counted_in_accrual=False,
+        )
+        make_contract(self.account)
+        self.client.force_login(make_employee("clerk", Role.STAFF))
+
+    def contract_text(self) -> str:
+        response = self.client.get(
+            reverse("documents:contract_docx", args=[self.account.pk])
+        )
+        archive = zipfile.ZipFile(io.BytesIO(response.content))
+        return re.sub(r"<[^>]+>", "", archive.read("word/document.xml").decode("utf-8"))
+
+    def test_contract_states_both_figures(self):
+        text = self.contract_text()
+        # Всего проживающих 2, в начислении участвует 1.
+        self.assertIn("Количество проживающих — 2", text)
+        self.assertIn("учитываются при начислении — 1", text)
+
+    def test_contract_lists_every_resident(self):
+        text = self.contract_text()
+        for resident in self.account.residents.all():
+            self.assertIn(resident.full_name, text)
+
+    def test_areas_use_comma_in_docx(self):
+        """docxtpl не знает о локали Django — форматируем сами."""
+        text = self.contract_text()
+        self.assertIn("54,20 кв. м", text)
+        self.assertIn("38,60 кв. м", text)
+        self.assertNotIn("54.20", text)

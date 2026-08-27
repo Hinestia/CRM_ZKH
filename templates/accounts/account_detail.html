@@ -66,7 +66,7 @@
           <input class="input nums" value="{{ account.total_s }}" readonly></div>
         <div class="field"><label>Жилая, м²</label>
           <input class="input nums" value="{{ account.living_s }}" readonly></div>
-        <div class="field"><label>Жильцов</label>
+        <div class="field"><label>Жильцов в начислении</label>
           <input class="input nums" value="{{ account.resident_count }}" readonly></div>
       </div>
 
@@ -117,7 +117,10 @@
     <section style="background: var(--color-bg); padding: 12px 16px;
                     display: flex; flex-direction: column; gap: 9px; overflow: auto;">
       <div style="display: flex; align-items: center;">
-        <div class="eyebrow">Проживающие · {{ residents|length }}</div>
+        <div class="eyebrow">
+          Проживающие · {{ residents|length }}{% if residents|length != account.resident_count %}
+            · в начислении {{ account.resident_count }}{% endif %}
+        </div>
         <button class="btn btn-ghost btn-sm" style="margin-left: auto;"
                 hx-get="{% url 'accounts:resident_create' account.pk %}"
                 hx-target="#modal-root">
@@ -137,6 +140,11 @@
                 {% if person.registered_from %} · рег. {{ person.registered_from|date:"d.m.Y" }}{% endif %}
               </div>
             </div>
+            {% if not person.counted_in_accrual %}
+              <span class="tag tag-neutral" title="Не участвует в начислении услуг с оплатой с проживающего">
+                вне начисления
+              </span>
+            {% endif %}
             <button class="btn btn-secondary btn-icon" style="width: 28px; height: 28px;"
                     title="Изменить"
                     hx-get="{% url 'accounts:resident_edit' account.pk person.pk %}"

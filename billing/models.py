@@ -62,7 +62,13 @@ class Service(models.Model):
         return self.name
 
     def calculate(self, account, price: Decimal) -> Decimal:
-        """Сумма начисления услуги для лицевого счёта по ставке ``price``."""
+        """Сумма начисления услуги для лицевого счёта по ставке ``price``.
+
+        База зависит от единицы начисления: общая площадь, количество
+        проживающих или сам лицевой счёт. ``resident_count`` ведут
+        сигналы приложения ``accounts``: в нём учтены только жильцы
+        с флагом «Учитывать в начислении».
+        """
         if self.unit == self.Unit.SQUARE_METER:
             base = account.total_s or Decimal("0.00")
         elif self.unit == self.Unit.RESIDENT:

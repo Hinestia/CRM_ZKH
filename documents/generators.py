@@ -44,11 +44,12 @@ def account_context(account) -> dict:
     Адрес берётся из ``Account.get_full_address()`` — единой точки
     формирования адреса в системе.
 
-    Баланс перечитывается из базы: сигналы обновляют строку счёта
-    напрямую (``F``-выражение), поэтому переданный экземпляр может
-    держать устаревшее значение, а печатать устаревшее сальдо нельзя.
+    Баланс и количество проживающих перечитываются из базы: оба поля
+    ведут сигналы, обновляя строку счёта напрямую, поэтому переданный
+    экземпляр может держать устаревшие значения — а печатать
+    устаревшее сальдо в квитанции нельзя.
     """
-    account.refresh_from_db(fields=["balance"])
+    account.refresh_from_db(fields=["balance", "resident_count"])
     resident = account.main_resident
     contract = account.active_contract
     return {
@@ -57,7 +58,15 @@ def account_context(account) -> dict:
         "address": account.get_full_address(),
         "total_s": account.total_s,
         "living_s": account.living_s,
+        # Текстовые варианты для .docx: docxtpl подставляет значения как
+        # есть, локализация Django на него не распространяется.
+        "total_s_text": money(account.total_s),
+        "living_s_text": money(account.living_s),
+        # resident_count — база начисления (жильцы с флагом
+        # «Учитывать в начислении»); residents_total — все карточки.
+        # В договоре уместно первое, в квитанции — второе.
         "resident_count": account.resident_count,
+        "residents_total": account.residents.count(),
         "balance": account.balance,
         "balance_text": money(account.balance),
         "debt_text": money(account.debt_amount),

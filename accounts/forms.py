@@ -35,6 +35,21 @@ class AccountForm(forms.ModelForm):
             "manager": forms.Select(attrs=TEXT),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Когда карточки жильцов заведены, количество проживающих ведут
+        # они: ручной ввод тут же будет перекрыт пересчётом, поэтому
+        # поле показывается только для чтения.
+        managed = self.instance.pk and self.instance.residents.exists()
+        if managed:
+            field = self.fields["resident_count"]
+            field.disabled = True
+            field.widget.attrs["readonly"] = True
+            field.help_text = (
+                "Считается по карточкам проживающих с флагом "
+                "«Учитывать в начислении»."
+            )
+
     def clean(self):
         cleaned = super().clean()
         total = cleaned.get("total_s")

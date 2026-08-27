@@ -55,7 +55,16 @@ class Account(models.Model):
         default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00"))],
     )
-    resident_count = models.PositiveSmallIntegerField("Количество проживающих", default=0)
+    resident_count = models.PositiveSmallIntegerField(
+        "Количество проживающих",
+        default=0,
+        help_text=(
+            "Пока по счёту не заведены карточки жильцов, значение вводится "
+            "вручную. Как только появляется хотя бы одна карточка, поле "
+            "пересчитывается автоматически по проживающим с флагом "
+            "«Учитывать в начислении»."
+        ),
+    )
 
     balance = models.DecimalField(
         "Баланс, ₽",
@@ -168,6 +177,25 @@ class Account(models.Model):
         if self.balance > 0:
             return "credit"
         return "zero"
+
+    def recount_residents(self, save: bool = True) -> int:
+        """Пересчитать ``resident_count`` по карточкам проживающих.
+
+        Учитываются жильцы с ``counted_in_accrual=True``: временно
+        отсутствующие в начислении не участвуют.
+
+        Если карточек жильцов нет вовсе — счёт перенесён из старой
+        системы и подробности ещё не заведены, — введённое вручную
+        значение сохраняется: обнулять его и недоначислять нельзя.
+        """
+        if not self.residents.exists():
+            return self.resident_count
+
+        count = self.residents.filter(counted_in_accrual=True).count()
+        self.resident_count = count
+        if save:
+            Account.objects.filter(pk=self.pk).update(resident_count=count)
+        return count
 
     def recalculate_balance(self, save: bool = True) -> Decimal:
         """Полный пересчёт баланса из начислений и платежей.
