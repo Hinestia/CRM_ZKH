@@ -1,0 +1,41 @@
+# Оверлей для сервера, где PostgreSQL установлен нативно.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.native-db.yml up -d
+#
+# Контейнер с базой не поднимается: приложение, Celery и Beat ходят
+# в базу хоста через host.docker.internal. Что нужно на стороне сервера
+# (listen_addresses, pg_hba.conf, firewall) — в DEPLOY.md, раздел
+# «Нативный PostgreSQL».
+#
+# В .env при этом:
+#   POSTGRES_HOST=host.docker.internal
+#   BACKUP_DB_HOST=localhost      # для scripts/backup.sh, он работает с хоста
+x-native-db: &native-db
+  # На Linux Docker подставляет сюда адрес шлюза docker-сети,
+  # то есть сам хост. Отдельного адреса прописывать не нужно.
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  # !override, а не обычный словарь: без него осталась бы зависимость
+  # от удалённого сервиса db и compose отказался бы разбирать проект.
+  depends_on: !override
+    redis:
+      condition: service_healthy
+
+services:
+  db: !reset null
+
+  web:
+    <<: *native-db
+
+  celery:
+    <<: *native-db
+
+  celery-beat:
+    # Beat ждёт web: расписание живёт в базе и создаётся его миграциями.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on: !override
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_healthy

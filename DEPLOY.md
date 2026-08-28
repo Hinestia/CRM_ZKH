@@ -52,6 +52,10 @@ IP-адрес сервера здесь должны быть перечисле
 
 ## 3. Первый запуск
 
+> **Если PostgreSQL у вас уже установлен нативно** — сначала прочитайте
+> раздел 4. Команда ниже поднимет базу в контейнере, то есть вторую СУБД
+> на сервере; вам нужен вариант с оверлеем `docker-compose.native-db.yml`.
+
 ```bash
 docker compose up --build -d
 docker compose ps          # все сервисы должны быть Up, web — healthy
@@ -76,7 +80,125 @@ docker compose exec web python manage.py createsuperuser
 Проверка: `http://СЕРВЕР:8080/` — экран входа, `http://СЕРВЕР:8080/healthz`
 отвечает `{"status": "ok"}`.
 
-## 4. HTTPS (если система смотрит в интернет)
+## 4. Нативный PostgreSQL
+
+Если на сервере уже стоит PostgreSQL из пакетов Ubuntu, поднимать второй
+в контейнере незачем. Оверлей `docker-compose.native-db.yml` убирает
+сервис `db`: приложение, Celery и Beat остаются в контейнерах и ходят
+в базу хоста.
+
+### 4.1. База и учётная запись
+
+```bash
+sudo -u postgres psql -c "CREATE USER crm_zkh WITH PASSWORD 'ваш_пароль';"
+sudo -u postgres psql -c "CREATE DATABASE crm_zkh OWNER crm_zkh;"
+sudo -u postgres psql -c "ALTER DATABASE crm_zkh SET timezone TO 'Europe/Moscow';"
+```
+
+### 4.2. Разрешить подключения из контейнеров
+
+По умолчанию PostgreSQL слушает только localhost, а контейнеры приходят
+с адреса docker-сети — без двух правок подключения не будет.
+
+Версия кластера в путях ниже — своя у каждой установки, посмотрите её
+командой `pg_lsclusters` (для Ubuntu 24.04 это обычно 16).
+
+В `/etc/postgresql/16/main/postgresql.conf`:
+
+```ini
+# localhost — для локальных клиентов, 172.17.0.1 — адрес docker0,
+# через который приходят контейнеры. Слушать '*' тоже можно,
+# но тогда порт открыт всем интерфейсам сервера.
+listen_addresses = 'localhost,172.17.0.1'
+```
+
+В `/etc/postgresql/16/main/pg_hba.conf` — строкой **выше** остальных
+правил `host`:
+
+```
+# CRM ЖКУ: подключения из контейнеров docker
+host    crm_zkh    crm_zkh    172.16.0.0/12    scram-sha-256
+```
+
+Диапазон `172.16.0.0/12` покрывает и сеть по умолчанию (172.17.x), и
+сети, которые compose создаёт под проект (172.18.x и дальше).
+
+```bash
+sudo systemctl reload postgresql
+```
+
+Порт наружу закрыть, если firewall включён:
+
+```bash
+sudo ufw allow from 172.16.0.0/12 to any port 5432 proto tcp
+sudo ufw deny 5432
+```
+
+### 4.3. Настройки в .env
+
+```ini
+POSTGRES_DB=crm_zkh
+POSTGRES_USER=crm_zkh
+POSTGRES_PASSWORD=ваш_пароль
+# Так контейнеры видят хост. Docker подставляет сюда адрес шлюза
+# docker-сети — прописывать конкретный IP не нужно.
+POSTGRES_HOST=host.docker.internal
+POSTGRES_PORT=5432
+
+# А так база видна с самого сервера: скрипты копирования работают
+# с хоста, и host.docker.internal там не разрешается.
+BACKUP_DB_HOST=localhost
+```
+
+### 4.4. Запуск
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.native-db.yml up --build -d
+docker compose -f docker-compose.yml -f docker-compose.native-db.yml ps
+```
+
+Дальше все команды требуют обоих файлов. Удобно завести алиас:
+
+```bash
+echo "alias zkh='docker compose -f /opt/crm_zkh/docker-compose.yml -f /opt/crm_zkh/docker-compose.native-db.yml'" >> ~/.bashrc
+source ~/.bashrc
+zkh ps
+zkh exec web python manage.py createsuperuser
+```
+
+С HTTPS файлов будет три:
+
+```bash
+docker compose -f docker-compose.yml \
+               -f docker-compose.native-db.yml \
+               -f docker-compose.tls.yml up -d
+```
+
+### 4.5. Если подключения нет
+
+```bash
+# Слушает ли Postgres адрес docker0
+sudo ss -lntp | grep 5432
+
+# Видит ли контейнер хост
+docker compose -f docker-compose.yml -f docker-compose.native-db.yml \
+  exec web python -c "import socket; print(socket.gethostbyname('host.docker.internal'))"
+
+# Что именно отвечает база
+sudo tail -50 /var/log/postgresql/postgresql-16-main.log
+```
+
+Типичные причины: не перезагружен PostgreSQL после правки конфигов;
+правило в `pg_hba.conf` стоит ниже более общего и не срабатывает;
+в старых версиях Docker (до 20.10) нет `host-gateway` — тогда вместо
+`host.docker.internal` укажите в `.env` адрес docker0, обычно
+`POSTGRES_HOST=172.17.0.1`.
+
+Резервное копирование при нативной базе работает тем же
+`./scripts/backup.sh`: режим определяется автоматически по тому, поднят
+ли контейнер `db`. Принудительно — `DB_MODE=native ./scripts/backup.sh`.
+
+## 5. HTTPS (если система смотрит в интернет)
 
 Во внутренней сети можно остаться на HTTP из шага 3. Для публикации
 наружу нужен сертификат.
@@ -121,7 +243,7 @@ alias zkh='docker compose -f /opt/crm_zkh/docker-compose.yml -f /opt/crm_zkh/doc
 Не выставляйте его без работающего сертификата — система перестанет
 открываться.
 
-## 5. Резервное копирование
+## 6. Резервное копирование
 
 Это система начислений: потеря базы означает потерю расчётов с
 нанимателями. Копии обязательны с первого дня.
@@ -155,7 +277,7 @@ crontab -e
 восстановите её на тестовой машине и сверьте балансы командой
 `python manage.py recalc_balances` — она должна сообщить «исправлено: 0».
 
-## 6. Обновление версии
+## 7. Обновление версии
 
 ```bash
 cd /opt/crm_zkh
@@ -176,7 +298,7 @@ docker compose up --build -d
 Откат базы нужен, только если обновление успело применить миграции,
 меняющие схему.
 
-## 7. Повседневная эксплуатация
+## 8. Повседневная эксплуатация
 
 ```bash
 docker compose ps                        # статусы, healthcheck
@@ -200,13 +322,13 @@ docker compose exec web python manage.py shell -c \
 Если начисление почему-то не прошло, его можно запустить вручную из
 раздела «Начисления» — операция идемпотентна и дублей не создаст.
 
-## 8. Что стоит проверить перед вводом в эксплуатацию
+## 9. Что стоит проверить перед вводом в эксплуатацию
 
 - [ ] `DJANGO_SECRET_KEY` и `POSTGRES_PASSWORD` изменены на свои
 - [ ] `DJANGO_DEBUG=0` (значение по умолчанию)
 - [ ] в `DJANGO_ALLOWED_HOSTS` указано имя сервера
-- [ ] порт базы (5432) наружу не проброшен — в compose его нет, проверьте
-      firewall сервера
+- [ ] порт базы (5432) наружу не проброшен — в compose его нет; при
+      нативной базе проверьте `listen_addresses` и firewall сервера
 - [ ] `./scripts/backup.sh` отработал, и копия развернулась на тестовой машине
 - [ ] cron с ежедневной копией добавлен и вывозит её за пределы сервера
 - [ ] создан администратор и заведены учётные записи сотрудников
@@ -215,7 +337,7 @@ docker compose exec web python manage.py shell -c \
 - [ ] шаблон договора `documents/templates_docx/contract.docx` заменён на
       согласованный юристом
 
-## 9. Если что-то не работает
+## 10. Если что-то не работает
 
 | Симптом | Причина | Что делать |
 |---------|---------|------------|
@@ -225,4 +347,7 @@ docker compose exec web python manage.py shell -c \
 | PDF не формируется | не хватает библиотек WeasyPrint | пересобрать образ: `docker compose build --no-cache web` |
 | Начисления не создаются | нет тарифов у счетов или беат не запущен | проверить `docker compose ps celery-beat` и тарифы в карточке счёта |
 | `web` в статусе unhealthy | база не поднялась | `docker compose logs db`, проверить пароль в `.env` |
+| `could not translate host name "db"` | забыт оверлей `native-db.yml` | добавить `-f docker-compose.native-db.yml` |
+| `connection refused` к нативной базе | Postgres не слушает адрес docker0 | правка `listen_addresses`, см. раздел 4.2 |
+| `no pg_hba.conf entry for host` | нет правила для сети докера | добавить строку с `172.16.0.0/12`, см. раздел 4.2 |
 | Баланс разошёлся с начислениями | сбой при массовой правке в обход ORM | `docker compose exec web python manage.py recalc_balances` |

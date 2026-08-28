@@ -14,6 +14,9 @@
 | Документы | docxtpl (договоры .docx) + WeasyPrint (PDF квитанций и отчётов) |
 | Развёртывание | Docker Compose: web, db, redis, celery, celery-beat, nginx |
 
+Базу можно взять и нативную — оверлей `docker-compose.native-db.yml`
+убирает контейнер с PostgreSQL; подробности в [DEPLOY.md](DEPLOY.md).
+
 ## Структура приложений
 
 ```
@@ -178,7 +181,12 @@ constraint `accrual_unique_per_period` перехватывает гонку д�
 ## Тесты
 
 ```bash
+# Быстрый прогон на SQLite
 python manage.py test tests --settings=config.settings_test
+
+# Против PostgreSQL — constraints и частичные индексы на боевой СУБД
+# ведут себя иначе, поэтому перед выпуском прогоняйте и так
+python manage.py test tests --settings=config.settings_test_pg
 ```
 
 137 тестов покрывают формат адреса, баланс через сигналы, историю
