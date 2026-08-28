@@ -2,11 +2,15 @@
 import datetime as dt
 import io
 import re
+import shutil
+import tempfile
 import zipfile
 from decimal import Decimal
+from io import StringIO
+from pathlib import Path
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from documents.utils import THIN_SPACE, amount_in_words, date_long_ru, money, period_ru
@@ -51,10 +55,31 @@ class FormattingTests(TestCase):
         self.assertEqual(period_ru(dt.date(2026, 8, 1)), "Август 2026")
 
 
-class DocumentDownloadTests(TestCase):
+class TempDocxTemplateMixin:
+    """Генерирует шаблон договора во временный каталог.
+
+    Без этого прогон тестов переписывает
+    ``documents/templates_docx/contract.docx`` прямо в рабочем дереве:
+    содержимое остаётся тем же, но метки времени внутри zip-архива
+    меняются, и git после каждого запуска показывает изменённый файл.
+    """
+
     @classmethod
-    def setUpTestData(cls):
-        call_command("make_contract_template")
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._docx_dir = tempfile.mkdtemp(prefix="zkh-docx-")
+        cls.enterClassContext(
+            override_settings(DOCX_TEMPLATE_DIR=Path(cls._docx_dir))
+        )
+        call_command("make_contract_template", "--force", stdout=StringIO())
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls._docx_dir, ignore_errors=True)
+        super().tearDownClass()
+
+
+class DocumentDownloadTests(TempDocxTemplateMixin, TestCase):
 
     def setUp(self):
         self.account = make_account()
@@ -197,12 +222,8 @@ class NumberFormattingInTemplatesTests(TestCase):
         self.assertIn(f"4{THIN_SPACE}682,70", body)
 
 
-class ContractResidentFiguresTests(TestCase):
+class ContractResidentFiguresTests(TempDocxTemplateMixin, TestCase):
     """В договоре число проживающих не должно расходиться со списком."""
-
-    @classmethod
-    def setUpTestData(cls):
-        call_command("make_contract_template", "--force")
 
     def setUp(self):
         self.account = make_account(resident_count=0)
