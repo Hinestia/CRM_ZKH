@@ -242,3 +242,16 @@ class ContractResidentFiguresTests(TestCase):
         self.assertIn("54,20 кв. м", text)
         self.assertIn("38,60 кв. м", text)
         self.assertNotIn("54.20", text)
+
+
+class HealthEndpointTests(TestCase):
+    """Проба для healthcheck Docker: без неё nginx стартовал бы раньше web."""
+
+    def test_healthz_open_without_authentication(self):
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")
+
+    def test_healthz_is_not_cached(self):
+        response = self.client.get("/healthz")
+        self.assertIn("no-cache", response.headers.get("Cache-Control", ""))
