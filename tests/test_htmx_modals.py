@@ -1,8 +1,10 @@
 """Модальные окна HTMX: GET отдаёт partial, POST сохраняет и закрывает окно."""
 import datetime as dt
 from decimal import Decimal
+from pathlib import Path
 
-from django.test import TestCase
+from django.conf import settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import Account, Contract, Resident
@@ -319,3 +321,50 @@ class LocalAssetsTests(TestCase):
         body = self.client.get(reverse("accounts:account_list")).content.decode()
         for asset in ("vendor/htmx.min.js", "vendor/inter/inter.css", "vendor/phosphor/phosphor.css"):
             self.assertIn(asset, body)
+
+
+class ProxyHostHeaderTests(TestCase):
+    """Вход не должен ломаться из-за порта, срезанного обратным прокси.
+
+    Браузер шлёт Origin вместе с портом (http://сервер:8080). Если nginx
+    передаёт Host через $host, порт теряется, Django видит хост без него,
+    и проверка CSRF отклоняет вход с 403. Проверяем обе стороны: что
+    заголовок с портом работает и что конфиги nginx его сохраняют.
+    """
+
+    ORIGIN = "http://192.168.10.199:8080"
+
+    def setUp(self):
+        self.employee = make_employee("clerk", Role.STAFF, password="testpass123")
+
+    def _login(self, host_header):
+        client = Client(enforce_csrf_checks=True)
+        client.get(reverse("users:login"), HTTP_HOST=host_header)
+        return client.post(
+            reverse("users:login"),
+            {
+                "username": self.employee.username,
+                "password": "testpass123",
+                "csrfmiddlewaretoken": client.cookies["csrftoken"].value,
+            },
+            HTTP_HOST=host_header,
+            HTTP_ORIGIN=self.ORIGIN,
+            HTTP_REFERER=f"{self.ORIGIN}{reverse('users:login')}",
+        )
+
+    @override_settings(ALLOWED_HOSTS=["192.168.10.199"])
+    def test_login_succeeds_when_port_preserved(self):
+        self.assertEqual(self._login("192.168.10.199:8080").status_code, 302)
+
+    @override_settings(ALLOWED_HOSTS=["192.168.10.199"])
+    def test_login_rejected_when_port_stripped(self):
+        """Ради этого и нужен $http_host — так выглядит поломка."""
+        self.assertEqual(self._login("192.168.10.199").status_code, 403)
+
+    def test_nginx_configs_forward_host_with_port(self):
+        base = Path(settings.BASE_DIR) / "docker" / "nginx"
+        for name in ("http.conf", "tls.conf"):
+            with self.subTest(config=name):
+                text = (base / name).read_text(encoding="utf-8")
+                self.assertIn("proxy_set_header Host $http_host;", text)
+                self.assertNotIn("proxy_set_header Host $host;", text)
