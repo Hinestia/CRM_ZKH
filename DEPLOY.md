@@ -89,6 +89,13 @@ docker compose exec web python manage.py createsuperuser
 
 ### 4.1. База и учётная запись
 
+Базу нужно завести **отдельную**, даже если на сервере уже работает
+другая Django-система. Общими у любых двух Django-проектов оказываются
+`django_migrations`, `django_content_type`, `auth_permission` и
+`django_session`, а здесь ещё и `accounts_*` — имена, которые часто
+занимает предыдущая CRM. При общей базе миграции либо упадут на уже
+существующей таблице, либо перемешают служебные записи двух систем.
+
 ```bash
 sudo -u postgres psql -c "CREATE USER crm_zkh WITH PASSWORD 'ваш_пароль';"
 sudo -u postgres psql -c "CREATE DATABASE crm_zkh OWNER crm_zkh;"
@@ -112,8 +119,7 @@ sudo -u postgres psql -c "ALTER DATABASE crm_zkh SET timezone TO 'Europe/Moscow'
 listen_addresses = 'localhost,172.17.0.1'
 ```
 
-В `/etc/postgresql/16/main/pg_hba.conf` — строкой **выше** остальных
-правил `host`:
+В `/etc/postgresql/16/main/pg_hba.conf` добавьте строку:
 
 ```
 # CRM ЖКУ: подключения из контейнеров docker
@@ -122,6 +128,19 @@ host    crm_zkh    crm_zkh    172.16.0.0/12    scram-sha-256
 
 Диапазон `172.16.0.0/12` покрывает и сеть по умолчанию (172.17.x), и
 сети, которые compose создаёт под проект (172.18.x и дальше).
+
+Файл читается сверху вниз, срабатывает первое правило, совпавшее сразу
+по четырём полям: тип, база, пользователь, адрес. Строки для других баз
+и пользователей новой не мешают, поэтому её можно просто дописать
+в конец. Единственное исключение — правило, перехватывающее всё подряд
+(`host all all … reject`): выше такого строку ставить нельзя.
+
+Проверить, что файл разобран без ошибок:
+
+```bash
+sudo -u postgres psql -c \
+  "select line_number, database, user_name, address, error from pg_hba_file_rules"
+```
 
 ```bash
 sudo systemctl reload postgresql
