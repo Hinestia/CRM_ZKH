@@ -49,22 +49,25 @@ services:
   web:
     <<: *app
     container_name: zkh_web
+    # Каждая команда целиком на одной строке, строки одного отступа
+    # и связаны через && на конце. Блок > сворачивает переносы в пробелы
+    # только для строк с ОДИНАКОВЫМ отступом: если аргументы сдвинуть
+    # вправо, перенос сохранится и оторвёт их от команды.
     command: >
       sh -c "python manage.py migrate --noinput &&
-             python manage.py collectstatic --noinput &&
-             python manage.py bootstrap_roles &&
-             python manage.py setup_beat_schedule &&
-             python manage.py make_contract_template &&
-             gunicorn config.wsgi:application
-               --bind 0.0.0.0:8000
-               --workers ${GUNICORN_WORKERS:-3}
-               --timeout 120
-               --access-logfile - --error-logfile -"
+      python manage.py collectstatic --noinput &&
+      python manage.py bootstrap_roles &&
+      python manage.py setup_beat_schedule &&
+      python manage.py make_contract_template &&
+      gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout 120 --access-logfile - --error-logfile -"
     volumes:
       - static:/app/staticfiles
       - media:/app/media
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/healthz || exit 1"]
+      # Проба идёт по сетевому имени, а не по localhost: с localhost она
+      # проходила бы и тогда, когда gunicorn слушает только 127.0.0.1
+      # и потому недоступен для nginx из соседнего контейнера.
+      test: ["CMD-SHELL", "curl -fsS http://web:8000/healthz || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -92,9 +95,7 @@ services:
   celery-beat:
     <<: *app
     container_name: zkh_celery_beat
-    command: >
-      celery -A config beat -l info
-      --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     # Расписание живёт в базе и создаётся миграциями web,
     # поэтому beat стартует после него.
     depends_on:
