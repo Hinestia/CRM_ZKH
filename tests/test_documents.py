@@ -9,6 +9,7 @@ from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 
+from django.conf import settings
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -276,3 +277,38 @@ class HealthEndpointTests(TestCase):
     def test_healthz_is_not_cached(self):
         response = self.client.get("/healthz")
         self.assertIn("no-cache", response.headers.get("Cache-Control", ""))
+
+
+class HealthEndpointHostTests(TestCase):
+    """Проба живучести не должна зависеть от ALLOWED_HOSTS.
+
+    Docker обращается к контейнеру по сетевому имени, которого нет
+    в списке разрешённых хостов. Пока проба шла обычным маршрутом,
+    Django отвечал ей 400, контейнер оставался unhealthy, и nginx
+    отказывался стартовать с «dependency failed to start».
+    """
+
+    @override_settings(ALLOWED_HOSTS=["192.168.10.199"])
+    def test_healthz_answers_for_any_host(self):
+        for host in ("web", "172.18.0.5", "192.168.10.199"):
+            with self.subTest(host=host):
+                response = self.client.get("/healthz", HTTP_HOST=host)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["status"], "ok")
+
+    @override_settings(ALLOWED_HOSTS=["192.168.10.199"])
+    def test_other_pages_still_guard_the_host(self):
+        """Послабление касается только пробы, защита остальных цела."""
+        self.assertEqual(
+            self.client.get(reverse("users:login"), HTTP_HOST="web").status_code, 400
+        )
+        self.assertEqual(
+            self.client.get(reverse("users:login"), HTTP_HOST="192.168.10.199").status_code,
+            200,
+        )
+
+    def test_compose_probes_routable_address(self):
+        """С localhost проба не заметила бы неверный bind gunicorn."""
+        text = (Path(settings.BASE_DIR) / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("http://web:8000/healthz", text)
+        self.assertNotIn("http://localhost:8000/healthz", text)
