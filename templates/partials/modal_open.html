@@ -1,0 +1,10 @@
+{% comment %}Открывающая часть модального окна. Ожидает modal_title, modal_width.{% endcomment %}
+<div class="dialog-backdrop">
+  <div class="dialog" style="width: min({{ modal_width|default:'440px' }}, 100%);">
+    <div class="dialog-head">
+      <div class="dialog-title">{{ modal_title }}</div>
+      <button type="button" class="btn btn-secondary btn-icon"
+              style="margin-left: auto; width: 30px; height: 30px;" data-close-modal>
+        <i class="ph ph-x"></i>
+      </button>
+    </div>

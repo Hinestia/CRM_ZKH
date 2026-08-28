@@ -1,0 +1,30 @@
+{% include "partials/modal_open.html" with modal_width="560px" %}
+
+  <form {% if employee %}hx-post="{% url 'users:employee_edit' employee.pk %}"
+        {% else %}hx-post="{% url 'users:employee_create' %}"{% endif %}
+        hx-target="#modal-root" hx-swap="innerHTML"
+        style="display: flex; flex-direction: column; gap: var(--space-3);">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="dialog-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+    <div class="grid-3">
+      {% include "partials/field.html" with field=form.last_name %}
+      {% include "partials/field.html" with field=form.first_name %}
+      {% include "partials/field.html" with field=form.middle_name %}
+      {% include "partials/field.html" with field=form.username %}
+      {% include "partials/field.html" with field=form.email %}
+      {% include "partials/field.html" with field=form.phone %}
+      {% include "partials/field.html" with field=form.role %}
+      {% include "partials/field.html" with field=form.password1 css_class="span-2" %}
+    </div>
+    <label class="checkbox">{{ form.is_active }} Учётная запись активна</label>
+    <div class="dialog-body">
+      Роль определяет и группу прав Django, и состав пунктов меню:
+      <b>admin</b> — все разделы, <b>staff</b> — счета, платежи, квитанции и отчёты.
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-primary">Сохранить</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}

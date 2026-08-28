@@ -1,0 +1,16 @@
+# Версии зафиксированы на тех, против которых прогнан набор тестов.
+
+Django==5.2.17
+djangorestframework==3.17.2
+django-htmx==1.27.0
+django-filter==26.1
+psycopg2-binary==2.9.12
+python-dotenv==1.2.3
+celery==5.6.3
+redis==8.1.0
+django-celery-beat==2.9.0
+docxtpl==0.20.2
+WeasyPrint==69.0
+python-dateutil==2.9.0.post0
+gunicorn==26.2.0
+whitenoise==6.12.0

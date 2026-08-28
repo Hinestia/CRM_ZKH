@@ -1,0 +1,61 @@
+{% load l10n %}{% comment %}Таблица лицевых счетов. Возвращается целиком при HTMX-поиске.{% endcomment %}
+{% if accounts %}
+<table class="table">
+  <thead>
+    <tr>
+      <th>Счёт</th>
+      <th>Адрес</th>
+      <th>Наниматель</th>
+      <th>Жильцов</th>
+      <th>Площадь</th>
+      <th style="text-align: right;">Баланс</th>
+      <th style="width: 96px;"></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for account in accounts %}
+      <tr class="is-clickable" onclick="window.location='{{ account.get_absolute_url }}'">
+        <td class="nums">{{ account.account_number|unlocalize }}</td>
+        <td>{{ account.get_full_address }}</td>
+        <td>
+          {% for resident in account.main_residents %}{{ resident.short_name }}{% empty %}
+            <span class="text-muted">— не указан —</span>
+          {% endfor %}
+        </td>
+        <td>{{ account.resident_count }}</td>
+        <td class="nums">{{ account.total_s }}</td>
+        <td class="nums" style="text-align: right;
+            {% if account.balance < 0 %}color: var(--color-debt);
+            {% elif account.balance > 0 %}color: var(--color-credit);
+            {% else %}color: var(--color-neutral-400);{% endif %}">
+          {{ account.balance|floatformat:2 }}
+        </td>
+        <td>
+          {% if account.balance < 0 %}<span class="tag tag-debt">долг</span>
+          {% elif account.balance > 0 %}<span class="tag tag-credit">переплата</span>
+          {% else %}<span class="tag tag-neutral">ноль</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if is_paginated %}
+  <div style="display: flex; gap: 8px; align-items: center; margin-top: 16px; font-size: 13px;">
+    {% if page_obj.has_previous %}
+      <a class="chip" href="?page={{ page_obj.previous_page_number }}&q={{ query|urlencode }}&balance_state={{ balance_state }}">← Назад</a>
+    {% endif %}
+    <span class="text-muted">Страница {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a class="chip" href="?page={{ page_obj.next_page_number }}&q={{ query|urlencode }}&balance_state={{ balance_state }}">Вперёд →</a>
+    {% endif %}
+  </div>
+{% endif %}
+{% else %}
+  <div class="empty">
+    <div>
+      <div style="font-family: var(--font-heading); font-size: 18px; margin-bottom: 4px;">Ничего не найдено</div>
+      <div style="font-size: 13px;">Измените запрос или снимите фильтр по балансу.</div>
+    </div>
+  </div>
+{% endif %}

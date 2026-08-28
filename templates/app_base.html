@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% comment %}
+Каркас приложения: боковое меню (пункты зависят от роли — см.
+users.context_processors.navigation) и рабочая область. Модальные окна
+подгружаются HTMX в контейнер #modal-root.
+{% endcomment %}
+
+{% block body %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-mark"></div>
+      <div style="font-family: var(--font-heading); font-size: 15px;">ЕИРЦ · ЖКУ</div>
+    </div>
+
+    {% for item in nav_items %}
+      <a class="nav-link {% if active_nav == item.key %}is-active{% endif %}" href="{{ item.url }}">
+        <i class="{{ item.icon }}"></i>
+        <span>{{ item.label }}</span>
+      </a>
+    {% endfor %}
+
+    <div class="sidebar-footer">
+      <div style="display: flex; align-items: center; gap: 9px;">
+        <div class="avatar">{{ request.user.initials }}</div>
+        <div style="min-width: 0;">
+          <div style="font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            {{ request.user.short_name }}
+          </div>
+          <div class="text-muted" style="font-size: 11px;">
+            {% if is_admin_role %}Администратор{% else %}Сотрудник{% endif %}
+          </div>
+        </div>
+      </div>
+      <form method="post" action="{% url 'users:logout' %}" style="display: flex; gap: 6px;">
+        {% csrf_token %}
+        <button class="btn btn-secondary" type="submit" style="flex: 1; font-size: 12px; padding: 4px 6px;">
+          <i class="ph ph-sign-out"></i> Выйти
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <main class="app-main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+{# Контейнер модальных окон: HTMX подставляет сюда partial-шаблоны #}
+<div id="modal-root"></div>
+{% endblock %}

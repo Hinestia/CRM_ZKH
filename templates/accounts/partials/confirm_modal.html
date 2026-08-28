@@ -1,0 +1,12 @@
+{% include "partials/modal_open.html" %}
+
+  <div class="dialog-body">{{ modal_body }}</div>
+  <form hx-post="{{ action_url }}" hx-target="#modal-root" hx-swap="innerHTML">
+    {% csrf_token %}
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-danger">{{ submit_label|default:"Подтвердить" }}</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}

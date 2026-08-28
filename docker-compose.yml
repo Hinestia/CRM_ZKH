@@ -1,0 +1,133 @@
+# Базовая конфигурация: HTTP на ${HTTP_PORT}, годится для внутренней сети.
+# Для публикации наружу по HTTPS добавьте оверлей:
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app: &app
+  build: .
+  env_file: .env
+  restart: unless-stopped
+  logging: *default-logging
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: zkh_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-crm_zkh}
+      POSTGRES_USER: ${POSTGRES_USER:-crm_zkh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-crm_zkh}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-crm_zkh} -d ${POSTGRES_DB:-crm_zkh}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    container_name: zkh_redis
+    command: redis-server --appendonly yes
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *default-logging
+
+  web:
+    <<: *app
+    container_name: zkh_web
+    # Каждая команда целиком на одной строке, строки одного отступа
+    # и связаны через && на конце. Блок > сворачивает переносы в пробелы
+    # только для строк с ОДИНАКОВЫМ отступом: если аргументы сдвинуть
+    # вправо, перенос сохранится и оторвёт их от команды.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+      python manage.py collectstatic --noinput &&
+      python manage.py bootstrap_roles &&
+      python manage.py setup_beat_schedule &&
+      python manage.py make_contract_template &&
+      gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout 120 --access-logfile - --error-logfile -"
+    volumes:
+      - static:/app/staticfiles
+      - media:/app/media
+    healthcheck:
+      # Проба идёт по сетевому имени, а не по localhost: с localhost она
+      # проходила бы и тогда, когда gunicorn слушает только 127.0.0.1
+      # и потому недоступен для nginx из соседнего контейнера.
+      test: ["CMD-SHELL", "curl -fsS http://web:8000/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery:
+    <<: *app
+    container_name: zkh_celery
+    command: celery -A config worker -l info --concurrency ${CELERY_CONCURRENCY:-2}
+    volumes:
+      - media:/app/media
+    # Воркер ходит в базу напрямую, поэтому ждёт её готовности сам,
+    # а не через web.
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  celery-beat:
+    <<: *app
+    container_name: zkh_celery_beat
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    # Расписание живёт в базе и создаётся миграциями web,
+    # поэтому beat стартует после него.
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: zkh_nginx
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      # Через templates/, а не conf.d/: TLS-оверлей подменяет конфиг
+      # по тому же пути в контейнере (тома сливаются по цели монтирования).
+      # Официальный образ прогоняет шаблоны через envsubst, подставляя
+      # только те ${VAR}, что есть в окружении, — $host и $remote_addr
+      # остаются переменными nginx.
+      - ./docker/nginx/http.conf:/etc/nginx/templates/default.conf.template:ro
+      - static:/var/www/static:ro
+      - media:/var/www/media:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  redisdata:
+  static:
+  media:

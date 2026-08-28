@@ -1,0 +1,15 @@
+{% comment %}Плитка баланса. Ожидает переменные color и label.{% endcomment %}
+<div style="padding: 14px; border-radius: var(--radius-md);
+            background: color-mix(in srgb, {{ color }} 10%, transparent);
+            border: 1px solid color-mix(in srgb, {{ color }} 32%, transparent);
+            display: flex; flex-direction: column; gap: 4px;">
+  <div class="nums" style="font-family: var(--font-heading); font-size: 30px;
+              letter-spacing: -0.02em; color: {{ color }};">
+    {{ account.balance|floatformat:2 }} ₽
+  </div>
+  <div style="font-size: 13px; color: {{ color }};">{{ label }}</div>
+  <div class="text-muted" style="font-size: 11px;">
+    на {% now "d.m.Y" %}
+    {% if last_payment %} · последний платёж {{ last_payment.pay_date|date:"d.m.Y" }}{% endif %}
+  </div>
+</div>

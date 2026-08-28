@@ -1,0 +1,56 @@
+{% comment %}Базовый шаблон печатных форм (WeasyPrint). Светлая тема — для бумаги.{% endcomment %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Документ{% endblock %}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 14mm 12mm 16mm;
+      @bottom-right {
+        content: "стр. " counter(page) " из " counter(pages);
+        font-family: "DejaVu Sans", sans-serif;
+        font-size: 8pt;
+        color: #777;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "DejaVu Sans", "Liberation Sans", sans-serif;
+      font-size: 9pt;
+      line-height: 1.35;
+      color: #16181f;
+      margin: 0;
+    }
+    h1 { font-size: 14pt; margin: 0 0 2mm; }
+    h2 { font-size: 11pt; margin: 0 0 2mm; }
+    .muted { color: #6b6f7d; }
+    .nums { font-variant-numeric: tabular-nums; }
+    .right { text-align: right; }
+    .doc-head {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      border-bottom: 1.2pt solid #16181f; padding-bottom: 2.5mm; margin-bottom: 4mm;
+    }
+    .org { font-size: 8pt; line-height: 1.3; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; font-size: 7.5pt; text-transform: uppercase;
+      letter-spacing: 0.04em; color: #6b6f7d;
+      border-bottom: 0.8pt solid #b9bcc7; padding: 1.6mm 1.4mm;
+    }
+    td { padding: 1.4mm; border-bottom: 0.4pt solid #dcdee6; }
+    tfoot td { border-top: 0.8pt solid #16181f; border-bottom: none; font-weight: bold; }
+    .kv { display: table; width: 100%; }
+    .kv-row { display: table-row; }
+    .kv-row > div { display: table-cell; padding: 0.7mm 0; }
+    .kv-key { color: #6b6f7d; width: 42mm; }
+    .box { border: 0.6pt solid #b9bcc7; border-radius: 1.5mm; padding: 2.5mm 3mm; }
+    .footer-note { margin-top: 5mm; font-size: 7.5pt; color: #6b6f7d; }
+  </style>
+  {% block extra_style %}{% endblock %}
+</head>
+<body>
+{% block body %}{% endblock %}
+</body>
+</html>

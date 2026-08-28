@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Вход в систему · ЕИРЦ{% endblock %}
+
+{% block body %}
+<div style="height: 100vh; display: grid; grid-template-columns: 1fr 1fr; background: var(--color-bg);">
+  <div style="display: flex; flex-direction: column; justify-content: center; padding: 0 96px;">
+    <div style="font-family: var(--font-heading); font-size: 13px; letter-spacing: 0.14em;
+                text-transform: uppercase; color: var(--color-neutral-500); margin-bottom: 40px;">
+      ЕИРЦ · учёт ЖКУ
+    </div>
+    <h2 style="margin: 0 0 6px;">Вход в систему</h2>
+    <p class="text-muted" style="font-size: 13px; margin-bottom: 28px;">
+      Доступ только для сотрудников предприятия
+    </p>
+
+    <form method="post" style="display: flex; flex-direction: column; gap: 14px; max-width: 340px;">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="dialog-error">{{ form.non_field_errors.0 }}</div>
+      {% endif %}
+      <div class="field">
+        <label for="{{ form.username.id_for_label }}">Логин</label>
+        {{ form.username }}
+        {% if form.username.errors %}<div class="field-error">{{ form.username.errors.0 }}</div>{% endif %}
+      </div>
+      <div class="field">
+        <label for="{{ form.password.id_for_label }}">Пароль</label>
+        {{ form.password }}
+        {% if form.password.errors %}<div class="field-error">{{ form.password.errors.0 }}</div>{% endif %}
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Войти</button>
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    </form>
+  </div>
+
+  <div style="border-left: 1px solid var(--color-divider); display: flex; align-items: flex-end;
+              padding: 48px; background: linear-gradient(160deg, var(--color-surface), var(--color-bg));">
+    <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
+      <div class="rule"></div>
+      <div class="text-muted" style="font-size: 12px;">
+        Лицевые счета · начисления · квитанции · договоры найма · отчётность
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

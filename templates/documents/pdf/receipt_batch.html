@@ -1,0 +1,14 @@
+{% extends "documents/pdf/base_pdf.html" %}
+{% block title %}Квитанции · {{ period_label }}{% endblock %}
+
+{% block extra_style %}
+<style>.receipt + .receipt { page-break-before: always; }</style>
+{% endblock %}
+
+{% block body %}
+{% for receipt in receipts %}
+  <div class="receipt">
+    {% include "documents/pdf/_receipt_body.html" with account_number=receipt.account_number address=receipt.address resident_name=receipt.resident_name contract_number=receipt.contract_number contract_date_from=receipt.contract_date_from total_s=receipt.total_s living_s=receipt.living_s resident_count=receipt.resident_count lines=receipt.lines charged=receipt.charged paid=receipt.paid opening=receipt.opening closing=receipt.closing to_pay=receipt.to_pay to_pay_words=receipt.to_pay_words period_label=receipt.period_label generated_at=receipt.generated_at %}
+  </div>
+{% endfor %}
+{% endblock %}

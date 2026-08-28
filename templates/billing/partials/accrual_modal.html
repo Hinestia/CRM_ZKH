@@ -1,0 +1,24 @@
+{% include "partials/modal_open.html" with modal_width="480px" %}
+
+  <div class="dialog-body">
+    Период «{{ accrual.period_label }}» открыт — правка допустима.
+    Баланс счёта пересчитается автоматически.
+  </div>
+
+  <form hx-post="{% url 'billing:accrual_edit' accrual.pk %}"
+        hx-target="#modal-root" hx-swap="innerHTML"
+        style="display: flex; flex-direction: column; gap: var(--space-3);">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="dialog-error">{{ form.non_field_errors.0 }}</div>{% endif %}
+    {% include "partials/field.html" with field=form.service %}
+    <div class="grid-2">
+      {% include "partials/field.html" with field=form.period_month %}
+      {% include "partials/field.html" with field=form.accrued %}
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" data-close-modal>Отмена</button>
+      <button type="submit" class="btn btn-primary">Сохранить</button>
+    </div>
+  </form>
+
+{% include "partials/modal_close.html" %}

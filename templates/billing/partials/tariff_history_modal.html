@@ -1,0 +1,33 @@
+{% load l10n %}{% include "partials/modal_open.html" with modal_width="600px" %}
+
+  <div class="text-muted" style="font-size: 12px;">
+    Лицевой счёт № {{ account.account_number|unlocalize }} · {{ account.get_full_address }}
+  </div>
+
+  {% if history %}
+    <table class="table">
+      <thead>
+        <tr><th>Услуга</th><th>С</th><th>По</th><th style="text-align: right;">Ставка</th></tr>
+      </thead>
+      <tbody>
+        {% for tariff in history %}
+          <tr>
+            <td>{{ tariff.service.name }}</td>
+            <td class="nums">{{ tariff.date_from|date:"d.m.Y" }}</td>
+            <td class="nums {% if not tariff.date_to %}text-muted{% endif %}">
+              {{ tariff.date_to|date:"d.m.Y"|default:"—" }}
+            </td>
+            <td class="nums" style="text-align: right;">{{ tariff.price }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="dialog-body">История тарифов пуста.</div>
+  {% endif %}
+
+  <div class="dialog-actions">
+    <button type="button" class="btn btn-secondary" data-close-modal>Закрыть</button>
+  </div>
+
+{% include "partials/modal_close.html" %}

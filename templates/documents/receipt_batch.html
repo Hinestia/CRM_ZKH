@@ -1,0 +1,51 @@
+{% extends "app_base.html" %}
+{% block title %}Квитанции · ЕИРЦ{% endblock %}
+
+{% block content %}
+<div class="page">
+  <header class="page-header">
+    <h4 style="margin: 0;">Квитанции</h4>
+    <span class="text-muted" style="font-size: 13px;">{{ period_label }}</span>
+  </header>
+
+  <div class="page-body">
+    <div style="max-width: 640px; display: flex; flex-direction: column; gap: 14px;">
+      <div style="padding: 14px; border-radius: var(--radius-md); background: var(--color-surface);">
+        <div style="font-family: var(--font-heading); font-size: 17px; margin-bottom: 6px;">
+          Массовая генерация квитанций
+        </div>
+        <div class="text-muted" style="font-size: 13px;">
+          Один PDF со всеми квитанциями за период — по одной странице на лицевой счёт.
+          Начисления берутся из закрытых и открытых периодов как есть.
+        </div>
+      </div>
+
+      <form method="post" style="display: flex; flex-direction: column; gap: 12px;">
+        {% csrf_token %}
+        <div class="grid-2">
+          <div class="field">
+            <label for="period">Расчётный период</label>
+            <input class="input" type="month" id="period" name="period" value="{{ period|date:'Y-m' }}">
+          </div>
+          <div class="field" style="display: flex; flex-direction: column; justify-content: flex-end;">
+            <label class="checkbox">
+              <input type="checkbox" name="only_debt" value="1"> Только счета с задолженностью
+            </label>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 18px; font-size: 13px;" class="text-muted">
+          <span>Активных счетов: <b class="nums" style="color: var(--color-text);">{{ accounts_total }}</b></span>
+          <span>С задолженностью: <b class="nums" style="color: var(--color-debt);">{{ debtors_total }}</b></span>
+        </div>
+
+        <div>
+          <button class="btn btn-primary" type="submit">
+            <i class="ph ph-printer"></i> Сформировать квитанции
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

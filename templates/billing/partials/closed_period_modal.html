@@ -1,0 +1,17 @@
+{% include "partials/modal_open.html" %}
+
+  <div class="dialog-error">
+    <i class="ph ph-lock-simple"></i>
+    Период «{{ accrual.period_label }}» закрыт {{ accrual.closed_at|date:"d.m.Y H:i" }}.
+    Начисление изменить нельзя.
+  </div>
+  <div class="dialog-body">
+    Для исправления суммы оформите перерасчёт в текущем открытом периоде —
+    так история начислений остаётся неизменной, а разница попадает
+    в квитанцию текущего месяца.
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="btn btn-secondary" data-close-modal>Понятно</button>
+  </div>
+
+{% include "partials/modal_close.html" %}

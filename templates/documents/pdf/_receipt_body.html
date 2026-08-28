@@ -1,0 +1,85 @@
+{% load l10n %}{% comment %}
+Тело одной квитанции. Используется и в одиночной квитанции, и в массовой
+выгрузке (по странице на счёт).
+{% endcomment %}
+<div class="doc-head">
+  <div>
+    <h1>Квитанция на оплату ЖКУ</h1>
+    <div class="muted">Расчётный период: {{ period_label }}</div>
+  </div>
+  <div class="org right">
+    <b>{{ org_name }}</b><br>
+    ИНН {{ org_inn }}<br>
+    {{ org_address }}
+  </div>
+</div>
+
+<div style="display: flex; gap: 4mm; margin-bottom: 4mm;">
+  <div class="box" style="flex: 1;">
+    <div class="kv">
+      <div class="kv-row"><div class="kv-key">Лицевой счёт</div><div><b class="nums">{{ account_number|unlocalize }}</b></div></div>
+      <div class="kv-row"><div class="kv-key">Адрес</div><div>{{ address }}</div></div>
+      <div class="kv-row"><div class="kv-key">Наниматель</div><div>{{ resident_name }}</div></div>
+      <div class="kv-row"><div class="kv-key">Договор найма</div><div>№ {{ contract_number }} от {{ contract_date_from }}</div></div>
+    </div>
+  </div>
+  <div class="box" style="width: 62mm;">
+    <div class="kv">
+      <div class="kv-row"><div class="kv-key">Площадь общая</div><div class="nums">{{ total_s }} м²</div></div>
+      <div class="kv-row"><div class="kv-key">Жилая</div><div class="nums">{{ living_s }} м²</div></div>
+      <div class="kv-row"><div class="kv-key">Проживающих</div><div class="nums">{{ resident_count }}</div></div>
+    </div>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width: 8mm;">№</th>
+      <th>Услуга</th>
+      <th>Единица</th>
+      <th class="right" style="width: 24mm;">Тариф</th>
+      <th class="right" style="width: 28mm;">Начислено, ₽</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for line in lines %}
+      <tr>
+        <td class="nums">{{ forloop.counter }}</td>
+        <td>{{ line.name }}</td>
+        <td class="muted">{{ line.unit }}</td>
+        <td class="right nums">{{ line.price }}</td>
+        <td class="right nums">{{ line.amount }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="muted">За период начислений нет.</td></tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td colspan="4" class="right">Итого начислено за период</td>
+      <td class="right nums">{{ charged }}</td>
+    </tr>
+  </tfoot>
+</table>
+
+<div style="display: flex; gap: 4mm; margin-top: 5mm;">
+  <div class="box" style="flex: 1;">
+    <div class="kv">
+      <div class="kv-row"><div class="kv-key">Сальдо на начало периода</div><div class="right nums">{{ opening }}</div></div>
+      <div class="kv-row"><div class="kv-key">Начислено</div><div class="right nums">{{ charged }}</div></div>
+      <div class="kv-row"><div class="kv-key">Оплачено</div><div class="right nums">{{ paid }}</div></div>
+      <div class="kv-row"><div class="kv-key">Сальдо на конец периода</div><div class="right nums"><b>{{ closing }}</b></div></div>
+    </div>
+  </div>
+  <div class="box" style="width: 72mm;">
+    <div class="muted" style="font-size: 8pt;">К оплате</div>
+    <div class="nums" style="font-size: 16pt; margin: 1mm 0;">{{ to_pay }} ₽</div>
+    <div class="muted" style="font-size: 7.5pt;">{{ to_pay_words }}</div>
+  </div>
+</div>
+
+<div class="footer-note">
+  Отрицательное сальдо означает задолженность нанимателя, положительное — переплату.
+  Квитанция сформирована {{ generated_at }}. Расчёты ведёт {{ org_name }}.
+</div>

@@ -1,0 +1,38 @@
+{% extends "app_base.html" %}
+{% block title %}Отчёты · ЕИРЦ{% endblock %}
+
+{% block content %}
+<div class="page">
+  <header class="page-header">
+    <h4 style="margin: 0;">Отчёты и ведомости</h4>
+    <form method="get" style="margin-left: auto; display: flex; align-items: flex-end; gap: 8px;">
+      <div class="field">
+        <label for="period">Период</label>
+        <input class="input" type="month" id="period" name="period"
+               value="{{ period|date:'Y-m' }}" style="min-width: 150px;">
+      </div>
+      <button class="btn btn-secondary" type="submit">Применить</button>
+    </form>
+  </header>
+
+  <div class="page-body" style="display: flex; flex-direction: column; gap: 8px;">
+    <div class="text-muted" style="font-size: 12px;">
+      Отчёты формируются в PDF за период «{{ period_label }}».
+    </div>
+    {% for report in reports %}
+      <div style="display: flex; align-items: center; gap: 16px; padding: 12px 14px;
+                  border-radius: var(--radius-md); background: var(--color-surface);">
+        <i class="{{ report.icon }}" style="font-size: 20px; color: var(--color-accent);"></i>
+        <div style="min-width: 0; flex: 1;">
+          <div style="font-family: var(--font-heading); font-size: 15px;">{{ report.name }}</div>
+          <div class="text-muted" style="font-size: 12px;">{{ report.note }}</div>
+        </div>
+        <a class="btn btn-primary"
+           href="{% url 'documents:report_pdf' report.key %}?period={{ period|date:'Y-m' }}">
+          <i class="ph ph-file-pdf"></i> Скачать PDF
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

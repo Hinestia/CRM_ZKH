@@ -1,0 +1,47 @@
+{% extends "app_base.html" %}
+{% block title %}Тарифы и услуги · ЕИРЦ{% endblock %}
+
+{% block content %}
+<div class="page">
+  <header class="page-header">
+    <h4 style="margin: 0;">Тарифы и услуги</h4>
+    <span class="tag tag-outline">только администратор</span>
+    <button class="btn btn-primary" style="margin-left: auto;"
+            hx-get="{% url 'billing:service_create' %}" hx-target="#modal-root">
+      <i class="ph ph-plus"></i> Новая услуга
+    </button>
+  </header>
+  <div class="page-body">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Услуга</th><th>Единица начисления</th>
+          <th style="text-align: right;">Базовый тариф</th>
+          <th>Счетов с тарифом</th><th>Статус</th><th style="width: 100px;"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for service in services %}
+          <tr>
+            <td>{{ service.name }}</td>
+            <td class="text-muted">{{ service.get_unit_display }}</td>
+            <td class="nums" style="text-align: right;">{{ service.base_price }}</td>
+            <td class="nums">{{ service.accounts_count }}</td>
+            <td>
+              {% if service.active %}<span class="tag tag-accent">действует</span>
+              {% else %}<span class="tag tag-neutral">отключена</span>{% endif %}
+            </td>
+            <td style="text-align: right;">
+              <button class="btn btn-ghost btn-sm"
+                      hx-get="{% url 'billing:service_edit' service.pk %}"
+                      hx-target="#modal-root">Изменить</button>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-muted">Справочник услуг пуст.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
